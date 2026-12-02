@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import scipy.sparse as sp
 
+from common.negatives import PairSet  # noqa: F401  (re-exported)
 from common.process import DEFAULT_PROCESSED, load_processed
 
 
@@ -40,21 +41,6 @@ class UserHistory:
 
     def counts(self) -> np.ndarray:
         return np.diff(self.indptr)
-
-
-class PairSet:
-    """Vectorised membership test for (user, item) pairs."""
-
-    def __init__(self, user, item, n_items):
-        self.n_items = n_items
-        self.keys = np.unique(np.asarray(user, np.int64) * n_items + np.asarray(item, np.int64))
-
-    def contains(self, user, item) -> np.ndarray:
-        k = np.asarray(user, dtype=np.int64) * self.n_items + np.asarray(item, dtype=np.int64)
-        if len(self.keys) == 0:
-            return np.zeros(k.shape, dtype=bool)
-        idx = np.minimum(np.searchsorted(self.keys, k), len(self.keys) - 1)
-        return self.keys[idx] == k
 
 
 @dataclass
