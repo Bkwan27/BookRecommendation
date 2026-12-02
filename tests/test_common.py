@@ -87,3 +87,30 @@ def test_standardize_per_user():
         assert torch.isclose(v.mean(), torch.tensor(0.0), atol=1e-5)
         assert torch.isclose(v.pow(2).mean(), torch.tensor(1.0), atol=1e-3)
     assert z[0, 3] == -float("inf")
+
+
+def test_val_roles_disjoint_complete_and_reproducible(processed_dir):
+    from common.val_split import ROLES, load_val_roles, make_val_roles, write_published
+    import common.val_split as vs
+
+    d = load_processed(processed_dir)
+    roles = make_val_roles(d)
+    has_val = np.diff(d["val"].indptr) > 0
+    assert ((roles >= 0) == has_val).all()                       # every val user has exactly one role
+    assert (make_val_roles(d) == roles).all()                    # deterministic
+    counts = np.bincount(roles[roles >= 0], minlength=3)
+    assert (counts > 0).all() and counts[1] > counts[0]          # 20/60/20
+    # stratified: light and heavy readers appear in every role
+    n_train = np.bincount(d["train_all"]["user"], minlength=d["n_users"])
+    med = np.median(n_train[has_val])
+    for c in range(len(ROLES)):
+        u = np.flatnonzero(roles == c)
+        assert (n_train[u] <= med).any() and (n_train[u] > med).any()
+    old = vs.SPLIT_DIR
+    vs.SPLIT_DIR = processed_dir / "splits"
+    try:
+        write_published(d)
+        sets = load_val_roles(d)
+        assert sum(len(v) for v in sets.values()) == has_val.sum()
+    finally:
+        vs.SPLIT_DIR = old
