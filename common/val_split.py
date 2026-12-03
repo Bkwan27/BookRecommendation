@@ -56,22 +56,36 @@ def published_path(fingerprint: str, seed: int = 0) -> Path:
 
 
 def load_val_roles(data: dict, seed: int = 0) -> dict[str, np.ndarray]:
-    """{role: sorted user ids}. Reads the published file and checks it matches the processed data."""
+    """{role: sorted user ids}, read from the published file, which is AUTHORITATIVE.
+
+    It is not regenerated on load: NumPy does not promise a stable random stream across versions
+    (NEP 19), so regenerating on a different machine could disagree with the committed roles.
+    Reproducibility is checked by tests/test_common.py instead.
+    """
     p = published_path(data["fingerprint"], seed)
     if not p.exists():
         raise FileNotFoundError(f"no published val split {p.name}; run `python -m common.val_split` "
                                 "(and commit it) after confirming the processed-data fingerprint")
     z = np.load(p)
     roles = z["roles"]
-    assert str(z["fingerprint"]) == data["fingerprint"] and len(roles) == data["n_users"]
-    expected = make_val_roles(data, tuple(z["fracs"]), seed)
-    assert (roles == expected).all(), "published val split does not reproduce; re-run common.val_split"
+    if str(z["fingerprint"]) != data["fingerprint"]:
+        raise ValueError(f"{p.name} is for fingerprint {z['fingerprint']}, not {data['fingerprint']}")
+    if len(roles) != data["n_users"]:
+        raise ValueError(f"{p.name} has {len(roles)} users, the processed data has {data['n_users']}")
+    has_val = np.diff(data["val"].indptr) > 0
+    if not ((roles >= 0) == has_val).all():
+        raise ValueError(f"{p.name} does not assign exactly the users with val targets")
     return {r: np.flatnonzero(roles == c) for c, r in enumerate(ROLES)}
 
 
-def write_published(data: dict, seed: int = 0, fracs=DEFAULT_FRACS) -> Path:
+def write_published(data: dict, seed: int = 0, fracs=DEFAULT_FRACS, force: bool = False) -> Path:
+    """Write the published roles. Refuses to replace an existing, different file unless ``force``
+    (everyone's checkpoints were selected with the committed roles)."""
     roles = make_val_roles(data, fracs, seed)
     p = published_path(data["fingerprint"], seed)
+    if p.exists() and not force and not np.array_equal(np.load(p)["roles"], roles):
+        raise ValueError(f"{p} exists and differs from what this NumPy generates; keep the committed "
+                         "file (it is authoritative) or pass force=True / --force deliberately")
     p.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(p, roles=roles, fracs=np.asarray(fracs), fingerprint=data["fingerprint"],
                         role_names=np.asarray(ROLES))
@@ -82,9 +96,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--processed-dir", default=str(DEFAULT_PROCESSED))
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--force", action="store_true", help="overwrite a different published file")
     a = ap.parse_args()
     d = load_processed(a.processed_dir)
-    path = write_published(d, a.seed)
+    path = write_published(d, a.seed, force=a.force)
     sets = load_val_roles(d, a.seed)
     val_targets = np.diff(d["val"].indptr)
     for r, u in sets.items():

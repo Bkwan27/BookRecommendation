@@ -114,3 +114,49 @@ def test_val_roles_disjoint_complete_and_reproducible(processed_dir):
         assert sum(len(v) for v in sets.values()) == has_val.sum()
     finally:
         vs.SPLIT_DIR = old
+
+
+def test_published_val_split_is_authoritative(processed_dir, tmp_path, monkeypatch):
+    """The committed roles file is read as-is (not regenerated); mismatches raise ValueError, and a
+    different file is never overwritten silently."""
+    import pytest
+    import common.val_split as vs
+    d = load_processed(processed_dir)
+    monkeypatch.setattr(vs, "SPLIT_DIR", tmp_path / "splits")
+    p = vs.write_published(d)
+    z = dict(np.load(p))
+    tampered = z["roles"].copy()
+    a, b = np.flatnonzero(tampered == 0)[0], np.flatnonzero(tampered == 1)[0]
+    tampered[a], tampered[b] = 1, 0                      # still a valid assignment, just different
+    np.savez_compressed(p, **{**z, "roles": tampered})
+    assert a in vs.load_val_roles(d)["router_fit"]       # the file wins; nothing is regenerated
+    with pytest.raises(ValueError):
+        vs.write_published(d)                            # refuses to replace a different file
+    vs.write_published(d, force=True)
+    for broken in ({**z, "fingerprint": "000000000000"}, {**z, "roles": z["roles"][:-1]}):
+        np.savez_compressed(p, **broken)
+        with pytest.raises(ValueError):
+            vs.load_val_roles(d)
+
+
+def test_committed_val_split_reproduces_on_this_numpy():
+    """Reproducibility of the real published file (skipped unless data/processed is built)."""
+    import pytest
+    from common.process import DEFAULT_PROCESSED
+    from common.val_split import make_val_roles, published_path
+    if not (DEFAULT_PROCESSED / "interactions.npz").exists():
+        pytest.skip("real processed data not built (python -m common.process)")
+    d = load_processed()
+    p = published_path(d["fingerprint"])
+    if not p.exists():
+        pytest.skip(f"no committed split for fingerprint {d['fingerprint']}")
+    z = np.load(p)
+    assert np.array_equal(make_val_roles(d, tuple(z["fracs"])), z["roles"])
+
+
+def test_corated_neighbors_does_not_modify_a_csr_input():
+    from common.negatives import corated_neighbors
+    m = sp.csr_matrix(np.array([[0, 3, 1], [2, 0, 5], [4, 1, 0]], np.float32))
+    before = m.toarray().copy()
+    corated_neighbors(m, 3, k=1)
+    assert np.array_equal(m.toarray(), before)

@@ -49,7 +49,7 @@ def corated_neighbors(edges, n_items: int, k: int = 200, chunk: int = 1000,
         if nb.shape == (n_items, k):
             return nb
     if sp.issparse(edges):
-        R = sp.csr_matrix(edges, dtype=np.float32)
+        R = sp.csr_matrix(edges, dtype=np.float32, copy=True)   # never modify the caller's matrix
         R.data[:] = 1.0
     else:
         if isinstance(edges, dict):

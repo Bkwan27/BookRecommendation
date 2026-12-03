@@ -1,7 +1,8 @@
 """Router input features phi(u, v), computed from TRAIN data only (README invariant 3).
 
 per user  log #train ratings, mean / std of train stars, genre entropy of the user's train books
-per book  log #train positives, publication-year bucket (ordinal)
+per book  log #train positives, publication-year bucket (ordinal; unknown years get the mean of the
+          known ones) and an is-unknown-year flag
 per pair  each expert's per-user-standardised score z_i, the spread of z across experts
           (disagreement), and an availability flag per expert
 
@@ -15,7 +16,7 @@ import scipy.sparse as sp
 import torch
 
 USER_COLS = ("user_log_n", "user_mean", "user_std", "user_genre_entropy")
-BOOK_COLS = ("book_log_pos", "book_year")
+BOOK_COLS = ("book_log_pos", "book_year", "book_year_unknown")
 
 
 def _zscore(x: np.ndarray) -> np.ndarray:
@@ -41,8 +42,17 @@ class FeatureBuilder:
         ent = -np.asarray(p.multiply(_safe_log(p)).sum(1)).ravel()   # Shannon entropy of genres
         users = np.stack([np.log1p(cnt), mean, std, ent], 1)
         pos = np.asarray(data["train"].sum(0)).ravel()
-        year = feats["year_bucket"].astype(np.float64) / max(1, len(feats["vocab_year_bucket"]) - 1)
-        books = np.stack([np.log1p(pos), year], 1)
+        # common.process orders the year vocabulary chronologically with "unknown" LAST, so its code
+        # would otherwise read as the newest era; code 0 (<rare/unknown>) is unknown too.
+        vocab = [str(v) for v in feats["vocab_year_bucket"]]
+        code = feats["year_bucket"].astype(np.int64)
+        unknown = code == 0
+        if "unknown" in vocab:
+            unknown |= code == vocab.index("unknown")
+        year = code.astype(np.float64)
+        year[~unknown] = (year[~unknown] - 1) / max(1, int(year[~unknown].max()) - 1)
+        year[unknown] = year[~unknown].mean() if (~unknown).any() else 0.0
+        books = np.stack([np.log1p(pos), year, unknown.astype(np.float64)], 1)
         self.user = torch.as_tensor(_zscore(users))
         self.book = torch.as_tensor(_zscore(books))
         if feature_set == "counts":

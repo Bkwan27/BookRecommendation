@@ -1,6 +1,9 @@
 {
   "expert": "graph_transformer",
   "fingerprint": "54afd23cf75a",
+  "select_role": "expert_select",
+  "n_select_users": 2000,
+  "select_role_note": "added after training: this trainer always selected on a fixed 2,000-user sample of expert_select (args.max_users == 0); it now writes the field itself",
   "args": {
     "processed_dir": "data/processed",
     "seed": 0,

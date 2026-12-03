@@ -12,7 +12,7 @@ tracks where the work stands. Update the date and the sections below whenever th
   load through `moe.experts.load_experts` and score correctly.
 - **#4 is the only open PR, and it now holds everything.** On 2026-12-03 Bryan merged #7
   (`sacha/final-experts`) into #4's branch, which also marked #5 and #6 as merged. #4's review
-  comments still need fixes before the router is trained.
+  comments are fixed (see below); #4 is waiting on a final review.
 
 ## Branches and PRs
 
@@ -36,13 +36,13 @@ older than the #7 merge would silently drop #5, #6 and #7 from #4.
 - **Test is evaluated once**, on the selected checkpoint. **Never choose a run, config or epoch by
   test**, even when a val-worse run tests better (it has happened, see below). Report the val winner
   and say so.
-- **Every `results.json` records the fingerprint.** PinSAGE and LightGCN also record
-  `select_role`; the graph transformer doesn't yet (see Open items).
+- **Every `results.json` records the fingerprint and `select_role`.** `moe/experts.py` refuses a
+  run without both (or with `select_role` other than `expert_select`).
 - **Use relative paths** (`--data data/processed`, `--out runs/<name>`), so `results.json` and logs
   don't record anyone's absolute local paths.
 - **Commit** each run's `results.json` and `train.log`. Checkpoints (`*.pt`) are gitignored; share
   them out of band.
-- **Run `python -m pytest -q tests` before pushing** (34 tests on `derek/moe-shared`, about 11 s).
+- **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`).
 
 ## Final expert checkpoints
 
@@ -86,40 +86,41 @@ card.
 - **The graph transformer plateaued** from about epoch 15; differences after that are within the
   noise of the 2,000-user sample.
 
-## Open items on #4 (Derek)
-Fix these before training the router:
-1. **`moe/router.py:45`, rating loss.** When expert dropout hides the graph transformer, the star
-   mixture becomes about log(1e-12) for every star, so those candidates add an NLL of about 27. Also,
-   with only one rating-head expert, the rating term gives the router zero gradient.
-2. **`moe/experts.py`, selection check.** Reject runs whose `results.json` doesn't say
-   `select_role == "expert_select"`. LightGCN (#5) and PinSAGE (#6) record it. The graph-transformer
-   trainer has to start writing it, otherwise `runs/gt_d64_L2` would be rejected.
-3. **`common/val_split.py:66-68`, split loader.** It demands bit-for-bit reproduction, and its checks
-   are bare `assert`s. This hasn't caused a failure yet, so it's lower priority than items 1–2.
+## #4 review items: fixed (Derek, 2026-12-03)
+All of Sacha's review comments on #4 are addressed, each with a regression test (41 tests).
+1. **Rating loss (`moe/router.py`).** `mix_star_logprob` now also returns where the mixture is
+   defined. Candidates whose rating-head experts were all hidden by expert dropout are left out of
+   the rating term, instead of adding an NLL of ~27. With one rating-head expert the term still gives
+   the router no gradient; that's documented in the README, not a bug.
+2. **Selection check (`moe/experts.py`).** Runs are refused without a fingerprint, with another one,
+   or unless `select_role == "expert_select"`. The graph-transformer trainer now writes
+   `select_role`, and `--max-users` debug runs write `debug_max_users` (refused).
+   `runs/gt_d64_L2/results.json` got the field after the fact (its args show `max_users 0`, i.e. it
+   selected on 2,000 `expert_select` users); a `select_role_note` says so. All four committed
+   expert runs pass the check.
+3. **Split loader (`common/val_split.py`).** The committed file is authoritative: it's not
+   regenerated on load, mismatches raise `ValueError`, and `write_published` refuses to replace a
+   different file without `--force`. Reproducibility is a test (passes on the real data here).
 
-Minor:
-- `corated_neighbors` overwrites a float32 CSR passed to it. No current caller does that.
-- The graph-transformer trainer loads the val roles even in `--max-users` debug runs, and those runs
-  select on training users, which include router users.
-- `--val-seed` isn't checked against the experts.
-- A missing fingerprint passes the loader silently.
-- `--test-users N` evaluates fewer than N users, and an empty evaluation crashes.
-- The router's per-epoch tune scores are cached in float16, and the cache is keyed by batch offset
-  rather than user id.
-- In the router's features, books with an unknown year get the newest year value (21 books).
+Minor, also fixed:
+- `corated_neighbors` copies a CSR input.
+- The graph-transformer trainer loads the processed data once, and loads val roles only for
+  non-debug runs.
+- `--val-seed` was removed from `moe.train_router`; seed 0 is fixed.
+- `--test-users N` samples from users with test targets; an empty evaluation raises.
+- The tune cache is float32 and is checked by user ids.
+- Unknown publication years get a neutral value plus a flag.
+- The PinSAGE adapter leaves the model in eval mode.
 
 ## Other small open items
-- **Absolute local paths in committed results:** `runs/lgcn_L3_d64_bs65k_lr5e-3/results.json` (#5)
-  and `runs/popularity/results.json` (already on `main`) record Derek's absolute local path in
-  `args.data_dir`. Harmless, but re-run with relative paths or edit the field.
+- **Absolute local paths in committed results:** fixed (`args.data_dir` is now `data/processed` in
+  both files).
 - **PinSAGE `--epochs 0` crashes:** `fit()` calls `model.load_state_dict(None)` when no epoch ran
   (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`.
 
 ## Next steps
-1. **#4:** Derek pulls `derek/moe-shared` first (it gained 12 commits from #7), fixes items 1–3
-   above and pushes. Then #4 merges into `main`, and nothing else is left to merge. **Still to
-   decide:** whether #4 may merge into `main` before those fixes, with the fixes in a follow-up.
-   Either way, they must land before the reported router numbers.
+1. **#4:** the review fixes are pushed (see above). After a final review, #4 merges into `main`, and
+   nothing else is left to merge.
 2. **Checkpoints:** agree on one shared location for the three files above.
 3. **Router on real experts:**
    ```bash
@@ -128,11 +129,10 @@ Minor:
    ```
    Report each expert alone, the uniform average, the counts-only router, the MoE and the oracle
    (README "MoE pipeline", step 5).
-   - **A preliminary run can go now,** on `derek/moe-shared` (all the code is there, and the
-     checkpoints are on Sacha's machine). Use `--out runs/moe_prelim`. Look at the oracle gap and
-     at the router's weights on val against test first.
-   - **Treat its numbers as preliminary** until #4's rating-loss fix (item 1 above) lands. Then
-     re-run for the reported numbers.
+   - **This can run now** on `derek/moe-shared` (the checkpoints are on Sacha's machine). Look at
+     the oracle gap and at the router's weights on val against test first.
+   - Any router run made **before** the rating-loss fix (e.g. a `runs/moe_prelim`) logged an
+     inflated `rating` loss. Re-run it for the reported numbers.
 4. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
    PinSAGE on their own losses for the headline numbers, and add a shared-loss PinSAGE only as an
    ablation if time allows. Until a second expert has a rating head, the MoE's star prediction is

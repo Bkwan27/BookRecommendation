@@ -46,6 +46,8 @@ def evaluate_methods(experts, routers: dict, data: dict, split: str, users=None,
         r.eval()
     target, exclude = data[split], data[f"seen_before_{split}"]
     users = users_with_targets(target, users)
+    if len(users) == 0:
+        raise ValueError(f"no {split} users with targets to evaluate")
     names = [f"expert:{e.name}" for e in experts] + ["uniform"] + list(routers)
     assert 20 in ks, "Recall@20 drives model selection and the oracle"
     keys = [f"{x}@{k}" for k in ks for x in ("recall", "precision", "ndcg", "hit")]
@@ -61,8 +63,11 @@ def evaluate_methods(experts, routers: dict, data: dict, split: str, users=None,
     for s in range(0, len(users), batch_users):
         b = users[s:s + batch_users]
         tgt, ex = target[b], exclude[b]
-        z = z_cache[s] if z_cache is not None and s in z_cache else expert_z_all(experts, b, ex)
-        z = z.float()
+        cached = z_cache.get(s) if z_cache is not None else None
+        if cached is not None and np.array_equal(cached[0], b):      # keyed by offset, checked by user ids
+            z = cached[1].float()
+        else:
+            z = expert_z_all(experts, b, ex).float()
         avail = torch.ones(len(b), len(experts), dtype=torch.bool)
         results = {f"expert:{e.name}": z[..., k] for k, e in enumerate(experts)}
         ug = uniform_gates(avail, 1)[:, 0]                                  # [B, E]

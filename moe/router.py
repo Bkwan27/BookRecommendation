@@ -37,14 +37,25 @@ def mix_scores(g: torch.Tensor, z: torch.Tensor, avail: torch.Tensor) -> torch.T
     return (g * z).sum(-1)
 
 
-def mix_star_logprob(g: torch.Tensor, lp: torch.Tensor, has_head: torch.Tensor) -> torch.Tensor | None:
-    """g [B,C,E], lp [B,C,E,5] log P_i(stars), has_head [E] bool -> log of the mixture [B,C,5]."""
+def mix_star_logprob(g: torch.Tensor, lp: torch.Tensor, has_head: torch.Tensor):
+    """g [B,C,E], lp [B,C,E,5] log P_i(stars), has_head [E] bool.
+
+    Returns (log of the mixture [B,C,5], defined [B,C] bool), or (None, None) if no expert has a
+    rating head. ``defined`` is False where every rating-head expert has gate 0 (e.g. hidden by
+    expert dropout); the mixture there is meaningless and must be left out of the rating loss.
+    Note: with a single rating-head expert its renormalised weight is 1 wherever it is available,
+    so the mixture does not depend on the gates and the rating term gives the router no gradient.
+    """
     if not bool(has_head.any()):
-        return None
+        return None, None
     w = g * has_head.to(g.device).float()
-    w = w / w.sum(-1, keepdim=True).clamp(min=1e-12)
+    total = w.sum(-1, keepdim=True)
+    defined = total[..., 0] > 0
+    w = w / total.clamp(min=1e-12)
+    w = torch.where(defined[..., None], w, has_head.to(g.device).float().expand_as(w))   # finite filler
     lp = torch.where(has_head.to(lp.device)[None, None, :, None], lp, torch.zeros_like(lp))
-    return torch.logsumexp(torch.log(w.clamp(min=1e-12))[..., None] + lp, dim=-2)
+    mix = torch.logsumexp(torch.log(w.clamp(min=1e-12))[..., None] + lp, dim=-2)
+    return mix, defined
 
 
 def load_balance(g: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:

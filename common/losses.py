@@ -95,9 +95,12 @@ def rating_loss(logits, rating, kind: str = "ce"):
 
 
 def shared_objective(score: torch.Tensor, label: torch.Tensor, valid: torch.Tensor,
-                     star_logprob: torch.Tensor | None, cfg: LossConfig) -> tuple[torch.Tensor, dict]:
+                     star_logprob: torch.Tensor | None, cfg: LossConfig,
+                     star_valid: torch.Tensor | None = None) -> tuple[torch.Tensor, dict]:
     """score [B,C] ranking scores, label [B,C] (see module doc), valid [B,C] bool,
-    star_logprob [B,C,5] or None (a model without a rating head skips L_rating)."""
+    star_logprob [B,C,5] or None (a model without a rating head skips L_rating),
+    star_valid [B,C] bool or None: where star_logprob is defined (e.g. the router's mixture is
+    undefined for a candidate whose rating-head experts were all hidden by expert dropout)."""
     label = torch.where(valid, label, torch.full_like(label, -100))
     pos = (label >= cfg.pos_threshold) | (label == POS_NO_STARS)
     disliked = (label >= 1) & (label <= cfg.dislike_threshold)
@@ -109,7 +112,8 @@ def shared_objective(score: torch.Tensor, label: torch.Tensor, valid: torch.Tens
     l_graded = graded_loss(score, rated, cfg.graded_min_gap) if cfg.w_graded > 0 else zero
     l_rating = zero
     if cfg.rating_weight > 0 and star_logprob is not None:
-        l_rating = rating_loss_logprob(star_logprob, rated, cfg.rating_loss)
+        star_rated = rated if star_valid is None else torch.where(star_valid, rated, torch.zeros_like(rated))
+        l_rating = rating_loss_logprob(star_logprob, star_rated, cfg.rating_loss)
     total = l_bpr + cfg.w_graded * l_graded + cfg.rating_weight * l_rating
     return total, {"loss": total.item(), "bpr": l_bpr.item(), "graded": l_graded.item(),
                    "rating": l_rating.item()}
