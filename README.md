@@ -269,20 +269,37 @@ First draft, following PinSAGE (Ying et al., 2018):
 ```bash
 python -m pinsage.pinsage                      # writes runs/pinsage/results.json
 python -m pinsage.pinsage --dim 64 --epochs 10
-# the reported run: check val every 400k pairs (~1/8 of an epoch) instead of every full epoch
-python -m pinsage.pinsage --out runs/pinsage_ppe400k --pairs-per-epoch 400000 --epochs 40 --patience 6
+# the reported run: lr 3e-4, val checked every 400k pairs (~1/8 of an epoch) instead of every epoch
+python -m pinsage.pinsage --out runs/pinsage_sweep/lr3e-4 --lr 3e-4 --pairs-per-epoch 400000 --epochs 40 --patience 6
 ```
 
 | Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 | test Hit@20 |
 |---|---|---|---|---|---|
-| PinSAGE d128 (`runs/pinsage_ppe400k`) | 0.1099 | 0.0865 | 0.0644 | 0.0492 | 0.303 |
+| PinSAGE d128, lr 3e-4 (`runs/pinsage_sweep/lr3e-4`) | 0.1117 | 0.0888 | 0.0640 | 0.0490 | 0.299 |
 
-Default config except for the val-check interval, trained in about a minute on a GTX 1660 Ti. It is
-selected on `expert_select` users (val R@20 0.1096) after 1.6M pairs, about half an epoch;
-`train.log` has the curve. Val Recall@20 peaks early and then declines while the training loss keeps
-falling, so checking only once per full epoch (the default) is too coarse: that run's first check
-(val R@20 0.1057) was already its best. That coarser run has a slightly *higher* test R@20 (0.0659
-vs 0.0644), but checkpoints are chosen on val (invariant 11), so the row above is the one we report.
+Selected on `expert_select` users (val R@20 0.1116) after 4M pairs, about 1.2 epochs; each run's
+`train.log` has its curve. It is the best of a small sweep, every run checking val every 400k pairs
+and selected on `expert_select` val R@20 only (about a minute each on a GTX 1660 Ti):
+
+| Run (`runs/pinsage_ppe400k`, `runs/pinsage_sweep/*`) | `expert_select` val R@20 | test R@20 |
+|---|---|---|
+| **lr 3e-4** (reported) | **0.1116** | 0.0640 |
+| default (lr 1e-3) | 0.1096 | 0.0644 |
+| dropout 0.4 | 0.1092 | 0.0629 |
+| dim 64 | 0.1086 | 0.0638 |
+| user query = latest 10 train books (`--recent 10`) | 0.1002 | 0.0648 |
+| user query = all train books (`--recent 0`) | 0.0743 | 0.0555 |
+
+- **Check interval:** val R@20 peaks early and then declines while the training loss keeps falling.
+  Checking only once per full epoch (the default) is too coarse: that run's first check (val R@20
+  0.1057) was already its best.
+- **Val and test disagree slightly:** several runs with lower val R@20 have higher test R@20. All test
+  numbers except `--recent 0` are within 0.002. Checkpoints and configs are chosen on val only
+  (invariant 11), so the reported row is the val winner. Being the best of six on the same users also
+  flatters its val number a little; test is unaffected.
+- **Possible temporal effect (untested):** a longer user query (`--recent 10`) is worse on val but
+  best on test, consistent with test being further in time from the user's train books than val is.
+
 The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run the router.
 
 ## Running on Colab / a GPU cluster

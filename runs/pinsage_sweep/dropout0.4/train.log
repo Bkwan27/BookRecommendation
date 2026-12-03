@@ -1,0 +1,12 @@
+af1b06f (local merge of d18aaf2 #6 + a00f0cb #5)
+checkpoint selection on val role 'expert_select': 10,552 users
+epoch 1: loss 0.2344 | select-val recall@20 0.0915 ndcg@20 0.0735 (11s)
+epoch 2: loss 0.1364 | select-val recall@20 0.1056 ndcg@20 0.0843 (9s)
+epoch 3: loss 0.1193 | select-val recall@20 0.1092 ndcg@20 0.0865 (10s)
+epoch 4: loss 0.1124 | select-val recall@20 0.1090 ndcg@20 0.0860 (10s)
+epoch 5: loss 0.1081 | select-val recall@20 0.1089 ndcg@20 0.0860 (11s)
+epoch 6: loss 0.1059 | select-val recall@20 0.1081 ndcg@20 0.0849 (10s)
+epoch 7: loss 0.1036 | select-val recall@20 0.1074 ndcg@20 0.0842 (10s)
+epoch 8: loss 0.1020 | select-val recall@20 0.1064 ndcg@20 0.0834 (10s)
+epoch 9: loss 0.1007 | select-val recall@20 0.1047 ndcg@20 0.0828 (10s)
+best epoch 3 | test recall@20 0.0629 ndcg@20 0.0478
