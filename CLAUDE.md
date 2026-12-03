@@ -10,20 +10,24 @@ tracks where the work stands. Update the date and the sections below whenever th
   (0.064–0.067), well above popularity (0.040).
 - **The MoE router has not been run on real experts yet.** It is the next step. All three checkpoints
   load through `moe.experts.load_experts` and score correctly.
-- **The PR stack is waiting on #4.** #4's review comments need fixes before the router is trained.
+- **#4 is the only open PR, and it now holds everything.** On 2026-12-03 Bryan merged #7
+  (`sacha/final-experts`) into #4's branch, which also marked #5 and #6 as merged. #4's review
+  comments still need fixes before the router is trained.
 
 ## Branches and PRs
 
 | PR | Branch → base | Author | What | State |
 |---|---|---|---|---|
-| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code: published val roles, shared loss and negatives, router, one-pass evaluation | Open: two review rounds from Sacha, waiting on fixes |
-| #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Open |
-| #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Open |
-| none yet | `sacha/final-experts` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Pushed, no PR |
+| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (published val roles, shared loss and negatives, router, one-pass evaluation), plus #5, #6 and #7 below | Open: two review rounds from Sacha, waiting on fixes |
+| #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
+| #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
+| #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
 
-**Merge order:** #4 first. Then retarget #5 and #6 to `main` and merge them (they merge cleanly
-with each other). Then `sacha/final-experts`, whose diff by then shrinks to the run results, the
-README results rows and this file.
+**What's left to merge:** only #4, into `main`. `main` hasn't changed since #3 (2026-11-11). The
+branches of #5, #6 and #7 are finished; start new work from `derek/moe-shared`.
+
+**Pull before pushing to `derek/moe-shared`, and never force-push it.** A force-push from a copy
+older than the #7 merge would silently drop #5, #6 and #7 from #4.
 
 ## Rules that matter most
 - **Selection:** experts pick checkpoints and configs on val Recall@20 of `expert_select` users
@@ -38,7 +42,7 @@ README results rows and this file.
   don't record anyone's absolute local paths.
 - **Commit** each run's `results.json` and `train.log`. Checkpoints (`*.pt`) are gitignored; share
   them out of band.
-- **Run `python -m pytest -q tests` before pushing** (34 tests on `sacha/final-experts`, about 11 s).
+- **Run `python -m pytest -q tests` before pushing** (34 tests on `derek/moe-shared`, about 11 s).
 
 ## Final expert checkpoints
 
@@ -112,7 +116,10 @@ Minor:
   (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`.
 
 ## Next steps
-1. **#4:** Derek fixes items 1–3 above, then #4, #5 and #6 merge, then `sacha/final-experts`.
+1. **#4:** Derek pulls `derek/moe-shared` first (it gained 12 commits from #7), fixes items 1–3
+   above and pushes. Then #4 merges into `main`, and nothing else is left to merge. **Still to
+   decide:** whether #4 may merge into `main` before those fixes, with the fixes in a follow-up.
+   Either way, they must land before the reported router numbers.
 2. **Checkpoints:** agree on one shared location for the three files above.
 3. **Router on real experts:**
    ```bash
@@ -121,8 +128,8 @@ Minor:
    ```
    Report each expert alone, the uniform average, the counts-only router, the MoE and the oracle
    (README "MoE pipeline", step 5).
-   - **A preliminary run can go now,** on `sacha/final-experts` (all the code is here, and so are
-     the checkpoints, on Sacha's machine). Use `--out runs/moe_prelim`. Look at the oracle gap and
+   - **A preliminary run can go now,** on `derek/moe-shared` (all the code is there, and the
+     checkpoints are on Sacha's machine). Use `--out runs/moe_prelim`. Look at the oracle gap and
      at the router's weights on val against test first.
    - **Treat its numbers as preliminary** until #4's rating-loss fix (item 1 above) lands. Then
      re-run for the reported numbers.
