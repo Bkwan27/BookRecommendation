@@ -104,6 +104,13 @@ Minor:
   rather than user id.
 - In the router's features, books with an unknown year get the newest year value (21 books).
 
+## Other small open items
+- **Absolute local paths in committed results:** `runs/lgcn_L3_d64_bs65k_lr5e-3/results.json` (#5)
+  and `runs/popularity/results.json` (already on `main`) record Derek's absolute local path in
+  `args.data_dir`. Harmless, but re-run with relative paths or edit the field.
+- **PinSAGE `--epochs 0` crashes:** `fit()` calls `model.load_state_dict(None)` when no epoch ran
+  (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`.
+
 ## Next steps
 1. **#4:** Derek fixes items 1–3 above, then #4, #5 and #6 merge, then `sacha/final-experts`.
 2. **Checkpoints:** agree on one shared location for the three files above.
@@ -114,6 +121,11 @@ Minor:
    ```
    Report each expert alone, the uniform average, the counts-only router, the MoE and the oracle
    (README "MoE pipeline", step 5).
+   - **A preliminary run can go now,** on `sacha/final-experts` (all the code is here, and so are
+     the checkpoints, on Sacha's machine). Use `--out runs/moe_prelim`. Look at the oracle gap and
+     at the router's weights on val against test first.
+   - **Treat its numbers as preliminary** until #4's rating-loss fix (item 1 above) lands. Then
+     re-run for the reported numbers.
 4. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
    PinSAGE on their own losses for the headline numbers, and add a shared-loss PinSAGE only as an
    ablation if time allows. Until a second expert has a rating head, the MoE's star prediction is
