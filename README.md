@@ -266,7 +266,21 @@ First draft, following PinSAGE (Ying et al., 2018):
 ```bash
 python -m pinsage.pinsage                      # writes runs/pinsage/results.json
 python -m pinsage.pinsage --dim 64 --epochs 10
+# the reported run: check val every 400k pairs (~1/8 of an epoch) instead of every full epoch
+python -m pinsage.pinsage --out runs/pinsage_ppe400k --pairs-per-epoch 400000 --epochs 40 --patience 6
 ```
+
+| Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 | test Hit@20 |
+|---|---|---|---|---|---|
+| PinSAGE d128 (`runs/pinsage_ppe400k`) | 0.1099 | 0.0865 | 0.0644 | 0.0492 | 0.303 |
+
+Default config except for the val-check interval, trained in about a minute on a GTX 1660 Ti. It is
+selected on `expert_select` users (val R@20 0.1096) after 1.6M pairs, about half an epoch;
+`train.log` has the curve. Val Recall@20 peaks early and then declines while the training loss keeps
+falling, so checking only once per full epoch (the default) is too coarse: that run's first check
+(val R@20 0.1057) was already its best. That coarser run has a slightly *higher* test R@20 (0.0659
+vs 0.0644), but checkpoints are chosen on val (invariant 11), so the row above is the one we report.
+The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run the router.
 
 ## Running on Colab / a GPU cluster
 

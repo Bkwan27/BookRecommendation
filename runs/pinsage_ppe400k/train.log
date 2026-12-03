@@ -1,0 +1,13 @@
+f352c9b PinSAGE: select checkpoints on expert_select users
+checkpoint selection on val role 'expert_select': 10,552 users
+epoch 1: loss 0.2320 | select-val recall@20 0.0921 ndcg@20 0.0741 (5s)
+epoch 2: loss 0.1355 | select-val recall@20 0.1057 ndcg@20 0.0846 (5s)
+epoch 3: loss 0.1188 | select-val recall@20 0.1093 ndcg@20 0.0867 (4s)
+epoch 4: loss 0.1122 | select-val recall@20 0.1096 ndcg@20 0.0863 (4s)
+epoch 5: loss 0.1080 | select-val recall@20 0.1094 ndcg@20 0.0862 (5s)
+epoch 6: loss 0.1057 | select-val recall@20 0.1086 ndcg@20 0.0853 (5s)
+epoch 7: loss 0.1035 | select-val recall@20 0.1079 ndcg@20 0.0846 (4s)
+epoch 8: loss 0.1020 | select-val recall@20 0.1066 ndcg@20 0.0837 (4s)
+epoch 9: loss 0.1007 | select-val recall@20 0.1049 ndcg@20 0.0829 (4s)
+epoch 10: loss 0.1001 | select-val recall@20 0.1052 ndcg@20 0.0830 (5s)
+best epoch 4 | test recall@20 0.0644 ndcg@20 0.0492
