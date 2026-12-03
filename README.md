@@ -241,9 +241,12 @@ sbatch slurm/train_gpu.sbatch --layers 3 --dim 64
 ```
 CPU training is too slow to be practical (more than 15 minutes per epoch), so use the GPU script.
 
-| Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 |
-|---|---|---|---|---|
-| Popularity | 0.0483 | 0.0383 | 0.0399 | 0.0313 |
+| Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 | test Hit@20 |
+|---|---|---|---|---|---|
+| Popularity | 0.0483 | 0.0383 | 0.0399 | 0.0313 | 0.187 |
+| LightGCN L3 d64, CPU run (`runs/lgcn_L3_d64_bs65k_lr5e-3`) | 0.0931 | 0.0686 | 0.0664 | 0.0486 | 0.313 |
+
+The CPU run used `--batch_size 65536 --lr 5e-3 --epochs 60`, selected on `expert_select` users (val R@20 0.0929; best epoch 60, so it was still improving slightly at the cap). Every step propagates the full graph (~3.7 s on a laptop CPU), so the large batch cuts an epoch from ~25 to ~3 minutes; torch has no sparse support on Apple MPS. **For reported numbers, re-run the default config (batch 8192, lr 1e-3) on GPU** with `sbatch slurm/train_gpu.sbatch --layers 3 --dim 64`. The checkpoint (`best.pt`, 16 MB) is gitignored; share it out of band to run the router.
 
 ### PinSAGE (`pinsage/`, Sacha)
 

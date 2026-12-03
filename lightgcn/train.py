@@ -19,6 +19,10 @@ import time
 import numpy as np
 import torch
 
+from common.metrics import ranking_metrics
+from common.process import load_processed
+from common.val_split import load_val_roles
+
 from . import data
 from .metrics import evaluate
 from .model import LightGCN, normalized_adj
@@ -89,7 +93,11 @@ def parse_args():
     parser.add_argument("--ks", type=int, nargs="+", default=[10, 20, 50])
     parser.add_argument("--threads", type=int, default=0, help="torch threads (0 = default)")
     parser.add_argument("--seed", type=int, default=0)
+    # MPS has no sparse-matrix support in torch <= 2.2, so without CUDA we train on CPU
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--select_role", type=str, default="expert_select",
+                        help="val users (common/val_split.py role) used for checkpoint selection; "
+                             "'all' = every val user (not recommended: overlaps the router's users)")
     parser.add_argument("--popularity", action="store_true", help="only run the most-popular baseline")
     parser.add_argument("--name", type=str, default=None)
     return parser.parse_args()
@@ -109,6 +117,10 @@ def main():
     rng = np.random.default_rng(args.seed)
 
     ds = data.load(args.data_dir)
+    select_users = None
+    if args.select_role != "all":
+        select_users = load_val_roles(load_processed(args.data_dir))[args.select_role]
+        print(f"checkpoint selection on val role '{args.select_role}': {len(select_users)} users")
     print(f"users={ds.n_users} items={ds.n_items} train={len(ds.train)} "
           f"val={ds.val_csr.nnz} test={ds.test_csr.nnz}")
 
@@ -190,7 +202,8 @@ def main():
         should_eval = (epoch % args.eval_every == 0) or (epoch == args.epochs)
         if should_eval:
             model.eval()
-            val = evaluate(make_scorer(model), ds.val_csr, ds.val_exclude, args.ks)
+            val = ranking_metrics(make_scorer(model), ds.val_csr, ds.val_exclude, args.ks,
+                                  batch_size=4096, users=select_users)
             record["val"] = val
             msg += " | val " + fmt(val)
 
@@ -215,8 +228,10 @@ def main():
     model.load_state_dict(state)
     model.eval()
 
-    val = evaluate(make_scorer(model), ds.val_csr, ds.val_exclude, args.ks)
-    test = evaluate(make_scorer(model), ds.test_csr, ds.test_exclude, args.ks)
+    val_select = ranking_metrics(make_scorer(model), ds.val_csr, ds.val_exclude, args.ks,
+                                 batch_size=4096, users=select_users)
+    val = evaluate(make_scorer(model), ds.val_csr, ds.val_exclude, args.ks)       # all val users
+    test = evaluate(make_scorer(model), ds.test_csr, ds.test_exclude, args.ks)    # all test users
 
     print(f"best epoch {best_epoch}")
     print(f"val  {fmt(val)}")
@@ -227,7 +242,10 @@ def main():
         "fingerprint": ds.fingerprint,
         "args": vars(args),
         "data_config": ds.config,
+        "select_role": args.select_role,
+        "n_select_users": int(len(select_users)) if select_users is not None else None,
         "best_epoch": best_epoch,
+        "val_select": val_select,
         "val": val,
         "test": test,
         "history": history,
