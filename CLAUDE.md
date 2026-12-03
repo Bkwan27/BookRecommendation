@@ -28,7 +28,7 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
-| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; branched from #4 before `e5112d2` | Open: its numbers come from non-compliant expert runs and need a rescore |
+| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; branched from #4 before `e5112d2` | Open: reviewed by Sacha (comments); its numbers come from non-compliant expert runs and need a rescore |
 
 **What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). #8 contains
 #4's commits up to `868a491`, so once #4 is in, #8's diff shrinks to Bryan's own commit. The two
@@ -51,7 +51,7 @@ older than the #7 merge would silently drop #5, #6 and #7 from #4.
 - **Use relative paths** (`--data data/processed`, `--out runs/<name>`), so `results.json` and logs
   don't record anyone's absolute local paths.
 - **Commit** each run's `results.json` and `train.log`. Checkpoints (`*.pt`) are gitignored; share
-  them out of band.
+  them as GitHub release assets, not commits (see "Final expert checkpoints").
 - **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`).
 
 ## Final expert checkpoints
@@ -67,9 +67,17 @@ older than the #7 merge would silently drop #5, #6 and #7 from #4.
 two check all 10,552. Test covers all 52,963 test users and all 599,154 held-out ratings. The graph
 transformer's star accuracy is 0.490, against 0.379 for always predicting the majority star.
 
-**Checkpoint files** (gitignored, about 84 MB in total):
-`runs/lgcn_L3_d64/best.pt` (16 MB), `runs/pinsage_sweep/lr3e-4/model.pt` (13 MB) and
-`runs/gt_d64_L2/best.pt` (55 MB).
+**Checkpoint files** (gitignored, about 84 MB in total): `runs/lgcn_L3_d64/best.pt` (16 MB),
+`runs/pinsage_sweep/lr3e-4/model.pt` (13 MB) and `runs/gt_d64_L2/best.pt` (55 MB). They are in the
+public [`checkpoints-v1`](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1)
+release, renamed because two are called `best.pt`. Its notes give each file's SHA-256 and the
+commands that move it back into place. To fetch them, from the repo root:
+```bash
+gh release download checkpoints-v1 -R Bkwan27/BookRecommendation -D ckpt
+mv ckpt/lgcn_L3_d64-best.pt runs/lgcn_L3_d64/best.pt
+mv ckpt/pinsage_lr3e-4-model.pt runs/pinsage_sweep/lr3e-4/model.pt
+mv ckpt/gt_d64_L2-best.pt runs/gt_d64_L2/best.pt && rmdir ckpt
+```
 
 Every expert uses at most about 1.1 GB of GPU memory, so all three can train side by side on a 6 GB
 card.
@@ -155,7 +163,7 @@ cluster (`runs/moe_v4_sweep.sh`, `slurm/expert.sbatch`).
   pending.
 - **Not reportable yet:** its experts (`runs/moe_{lightgcn,pinsage,gt}`) picked their checkpoints
   on all val users, the router's included (README invariants 11–13). The PR says so and plans to
-  rescore with the final checkpoints once they're shared.
+  rescore with the final checkpoints, which are now in the `checkpoints-v1` release.
 - **Read with `runs/moe`:** a tuned global weighting helps, and per-user routing hasn't so far.
   `moe.train_router` has no global-weights method; #8 does.
 
@@ -192,40 +200,44 @@ Minor, also fixed:
   (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`.
 
 ## Next steps
-1. **Share the three final checkpoints with Bryan** (about 84 MB, listed under "Final expert
-   checkpoints"). This is what blocks a compliant #8 sweep. Agree on one location for them, for
-   example on the cluster, where the sweep runs.
-2. **Merge #4** once Bryan has reviewed it; Sacha has approved. Then Bryan merges `main` into #8.
-3. **Rerun #8 on the final checkpoints:**
-   ```bash
-   python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
-       --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe/scores
-   ```
-   Then re-run `runs/moe_v4_sweep.sh`, and drop `runs/moe_{lightgcn,pinsage,gt}` or label them as
-   non-compliant.
+1. **Merge #4** once Bryan has reviewed it; Sacha has approved.
+2. **#8: fixes, then a rescore on the final checkpoints (Bryan).** Sacha reviewed #8 on 2026-12-03
+   (a comment review) and posted the `checkpoints-v1` release there.
+   - Merge `derek/moe-shared` (or `main`, once #4 is in) into #8, so that `moe.experts` checks
+     every run while scoring.
+   - Fix the review's items 1–2. `train_score_router` must refuse score matrices whose expert runs
+     didn't select on `expert_select`, and its default output paths must stop colliding with
+     `runs/moe`.
+   - Fetch the checkpoints (see "Final expert checkpoints"), then rescore:
+     ```bash
+     python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
+         --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe_scores
+     ```
+   - Re-run `runs/moe_v4_sweep.sh` (pointed at the new scores directory), and drop
+     `runs/moe_{lightgcn,pinsage,gt}` or label them as non-compliant.
    - **Cross-check the two pipelines:** #8's expert-alone and uniform test numbers should match
      `runs/moe` (uniform 0.0820). A mismatch means they score or mask differently.
-4. **Choose the reported method on `router_tune` only**, among each expert alone, the uniform
+3. **Choose the reported method on `router_tune` only**, among each expert alone, the uniform
    average, the grid-tuned weighting, and the MoE from either pipeline, with and without EASE. Never
    choose by test. So far (`runs/moe`) uniform beats the MoE on val. If nothing beats uniform, report
    it as the headline and the MoE as a negative result with its weight analysis.
-5. **`moe.train_router` follow-ups**, only if the report uses its weights: run 2–3 `--seed`s,
+4. **`moe.train_router` follow-ups**, only if the report uses its weights: run 2–3 `--seed`s,
    because the weights vary between runs, and save the `router_tune` evaluation and weights in its
    `results.json`, which today needs an ad hoc script. #8's grid initialisation already covers the
    "uniform as a floor" idea, so don't build it here. Each run takes about 40 min on Sacha's laptop
    and needs `--processed-dir data/processed`; the default is an absolute path that ends up in
    `results.json`.
-6. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
+5. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
    PinSAGE on their own losses for the headline numbers, and add a shared-loss PinSAGE only as an
    ablation if time allows. Until a second expert has a rating head, the MoE's star prediction is
    just the graph transformer's, and the rating term doesn't train the router at all.
-7. **Analysis and report:**
+6. **Analysis and report:**
    - the uniform average as a baseline in every table, and the oracle gap;
    - EASE, a non-graph model that beats every graph expert alone in #8, next to the graph experts;
    - metrics by user-activity and book-popularity buckets;
    - router weights against those buckets, on val and on test;
    - RMSE and accuracy next to the constant baselines.
-8. **Optional:**
+7. **Optional:**
    - PinSAGE `--epochs 0` crash (Sacha, see "Other small open items");
    - a longer LightGCN run;
    - make PinSAGE's defaults reproduce the reported run.
