@@ -10,6 +10,8 @@
 3. Two PinSage convolutions (importance pooling, concat, dense + ReLU, L2 norm) and a skip connection.
 4. Max-margin loss: two books a user liked close together in time vs. random books shared by the batch.
 5. Scoring: user query = normalised mean of their latest train books; score = cosine + book bias.
+6. Selection: best epoch on val Recall@20 of the published `expert_select` users only
+   (common/val_split.py), so PinSage never tunes on the MoE router's users.
 All 10k books are embedded in one pass per step, so no minibatch subgraph sampling is needed.
 """
 from __future__ import annotations
@@ -28,9 +30,11 @@ import torch.nn.functional as F
 
 from common.metrics import ranking_metrics  # the shared eval module; adjust the name if yours differs
 from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
+from common.val_split import load_val_roles
 
 CATEGORICAL = ("author", "series", "language", "year_bucket")
-SELECT_BY = "ndcg@20"
+SELECT_BY = "recall@20"  # README invariant 11
+SELECT_ROLES = ("expert_select", "all")  # router_fit / router_tune belong to the MoE router, never to an expert
 
 
 @dataclass
@@ -51,6 +55,7 @@ class Config:
     lr: float = 1e-3
     epochs: int = 20
     patience: int = 3
+    select_role: str = "expert_select"  # checkpoint selection users; "all" = every val user (overlaps the router's)
     pairs_per_epoch: int = 0   # 0 = number of positive train edges
     recent: int = 5            # user query = mean of the latest `recent` train books (0 = all)
     seed: int = 42
@@ -158,14 +163,30 @@ class PinSage(nn.Module):
 @torch.no_grad()
 def scorer(model: PinSage, hist: sp.csr_matrix):
     """score_fn for ranking_metrics: cosine(user query, book) + bias(book), i.e. the training score."""
+    was_training = model.training
     model.eval()
     z, b = model(), model.bias.detach()
-    model.train()
+    model.train(was_training)
     q = F.normalize(torch.as_tensor(hist @ z.cpu().numpy(), device=z.device), dim=1)
     return lambda users: q[torch.as_tensor(users, device=z.device)] @ z.T + b
 
 
-def fit(cfg: Config, data: dict, feats: dict, device: torch.device):
+def check_select_role(cfg: Config) -> None:
+    if cfg.select_role not in SELECT_ROLES:
+        raise ValueError(f"select_role must be one of {SELECT_ROLES}, not {cfg.select_role!r}")
+
+
+def selection_users(cfg: Config, data: dict) -> np.ndarray | None:
+    """Val users that pick the checkpoint: the published expert_select users, or None (= all val users)."""
+    check_select_role(cfg)
+    return None if cfg.select_role == "all" else load_val_roles(data)["expert_select"]
+
+
+def fit(cfg: Config, data: dict, feats: dict, device: torch.device, select_users: np.ndarray | None = None):
+    """Train and keep the epoch with the best val SELECT_BY on `select_users`, which defaults to
+    selection_users(cfg, data): the expert_select users unless cfg.select_role == "all"."""
+    if select_users is None:
+        select_users = selection_users(cfg, data)
     rng = np.random.default_rng(cfg.seed)
     torch.manual_seed(cfg.seed)
     model = PinSage(feats, *neighbourhoods(data["train"], cfg, rng), cfg).to(device)
@@ -188,8 +209,8 @@ def fit(cfg: Config, data: dict, feats: dict, device: torch.device):
             loss.backward()
             opt.step()
             total += loss.item()
-        val = ranking_metrics(scorer(model, hist), data["val"], data["seen_before_val"])
-        print(f"epoch {epoch}: loss {total / steps:.4f} | val recall@20 {val['recall@20']:.4f} "
+        val = ranking_metrics(scorer(model, hist), data["val"], data["seen_before_val"], users=select_users)
+        print(f"epoch {epoch}: loss {total / steps:.4f} | select-val recall@20 {val['recall@20']:.4f} "
               f"ndcg@20 {val['ndcg@20']:.4f} ({time.time() - t0:.0f}s)", flush=True)
         if val[SELECT_BY] > best:
             best, best_epoch = val[SELECT_BY], epoch
@@ -201,19 +222,26 @@ def fit(cfg: Config, data: dict, feats: dict, device: torch.device):
 
 
 def main(cfg: Config) -> None:
+    check_select_role(cfg)  # before the slow data load
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     data, feats = load_processed(cfg.data), load_item_features(cfg.data)
-    model, hist, best_epoch = fit(cfg, data, feats, device)
+    select_users = selection_users(cfg, data)
+    print(f"checkpoint selection on val role {cfg.select_role!r}"
+          + (f": {len(select_users):,} users" if select_users is not None else ""), flush=True)
+    model, hist, best_epoch = fit(cfg, data, feats, device, select_users)
     score = scorer(model, hist)
-    val = ranking_metrics(score, data["val"], data["seen_before_val"])
-    test = ranking_metrics(score, data["test"], data["seen_before_test"])
+    val_select = ranking_metrics(score, data["val"], data["seen_before_val"], users=select_users)
+    val = ranking_metrics(score, data["val"], data["seen_before_val"])        # all val users
+    test = ranking_metrics(score, data["test"], data["seen_before_test"])     # all test users
     print(f"best epoch {best_epoch} | test recall@20 {test['recall@20']:.4f} ndcg@20 {test['ndcg@20']:.4f}")
     out = Path(cfg.out)
     out.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), out / "model.pt")
     (out / "results.json").write_text(json.dumps(
         {"model": "pinsage", "fingerprint": data["fingerprint"], "config": asdict(cfg),
-         "best_epoch": best_epoch, "val": val, "test": test}, indent=2))
+         "select_role": cfg.select_role, "select_by": SELECT_BY,
+         "n_select_users": None if select_users is None else int(len(select_users)),
+         "best_epoch": best_epoch, "val_select": val_select, "val": val, "test": test}, indent=2))
 
 
 if __name__ == "__main__":

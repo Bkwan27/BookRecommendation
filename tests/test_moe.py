@@ -64,7 +64,8 @@ def runs(processed_dir, tmp_path_factory):
     (root / "lgcn" / "results.json").write_text(json.dumps({"fingerprint": fp, "args": {"dim": 8, "layers": 2}}))
     # PinSAGE (pinsage/pinsage.py format)
     cfg = PCfg(data=str(processed_dir), out=str(root / "pinsage"), epochs=1, pairs_per_epoch=256,
-               batch_size=128, num_negatives=16, num_walks=5, num_neighbors=3, dim=8)
+               batch_size=128, num_negatives=16, num_walks=5, num_neighbors=3, dim=8,
+               select_role="all")   # synthetic data has no published val split
     pm, _, _ = pfit(cfg, data, feats, torch.device("cpu"))
     (root / "pinsage").mkdir()
     torch.save(pm.state_dict(), root / "pinsage" / "model.pt")

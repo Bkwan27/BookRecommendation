@@ -189,7 +189,7 @@ data and scores it with `common.metrics`, so a broken import or id mismatch fail
 | Shared split / masks / fingerprint (inv. 1–3, 9) | yes | yes | yes |
 | Leak-free features, no to_read positives (4–5) | n/a (IDs only) | yes | yes |
 | Shared objective incl. rating head (6–7) | **no**: plain BPR, uniform negatives | **no**: item–item max-margin loss | yes (`common.losses`) |
-| Model selection on val Recall@20 of `expert_select` users (11, 13) | yes | **no**: NDCG@20 on all val users | yes |
+| Model selection on val Recall@20 of `expert_select` users (11, 13) | yes | yes | yes |
 | Router adapter (`moe/experts.py`) | yes (no rating head) | yes (no rating head) | yes (with rating head) |
 
 The router already works with experts that lack a rating head: their star distributions are left out of the mixture. The **no** rows should still be resolved for the final comparison; `common.losses.shared_objective` and `common.negatives.sample_negatives` are ready to use. Plain-BPR LightGCN and max-margin PinSAGE stay as baselines.
@@ -258,6 +258,10 @@ First draft, following PinSAGE (Ying et al., 2018):
    shared across the batch.
 5. **Scoring:** user query = normalised mean of the user's latest train positives; score =
    cosine + book bias.
+6. **Selection:** the best epoch on val Recall@20 of the `expert_select` users (`--select-role`,
+   default `expert_select`; `all` = every val user, which overlaps the router's users; the router's
+   own roles are rejected).
+   `results.json` reports `val_select` (those users), `val` (all val users) and `test` (all test users).
 
 ```bash
 python -m pinsage.pinsage                      # writes runs/pinsage/results.json
