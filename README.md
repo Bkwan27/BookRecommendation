@@ -222,6 +222,15 @@ python -m graphtransformer.train_graph_transformer --max-users 4000 --epochs 2 -
 - **GPU use:** batch sampling runs on the CPU. If the GPU is underused, raise `--batch-size` and the learning rate.
 - **Output:** `runs/<name>/results.json` holds the args, fingerprint, per-epoch val history, test metrics and baselines.
 
+| Model (fingerprint `54afd23cf75a`) | val R@20 | test R@20 | test N@20 | test Hit@20 | test RMSE | test star acc. |
+|---|---|---|---|---|---|---|
+| Graph transformer d64 L2, default config (`runs/gt_d64_L2`) | 0.1032* | 0.0640 | 0.0475 | 0.314 | 0.853 | 0.490 |
+| Constant baselines (train mean / majority star) | | | | | 0.966 | 0.379 |
+
+\*Best epoch 21 of 25, on the trainer's fixed sample of 2,000 `expert_select` users (`--eval-users`
+default), so epochs 15–25 are within noise; test covers all 52,963 users and all 599,154 held-out
+ratings. Trained in about 25 minutes on a GTX 1660 Ti (6 GB), about 1 GB of GPU memory.
+
 ### LightGCN (`lightgcn/`, Bryan)
 
 Implicit-feedback LightGCN (He et al., 2020): ratings ≥ 4 are positive interactions. It is trained
@@ -245,6 +254,11 @@ CPU training is too slow to be practical (more than 15 minutes per epoch), so us
 |---|---|---|---|---|---|
 | Popularity | 0.0483 | 0.0383 | 0.0399 | 0.0313 | 0.187 |
 | LightGCN L3 d64, CPU run (`runs/lgcn_L3_d64_bs65k_lr5e-3`) | 0.0931 | 0.0686 | 0.0664 | 0.0486 | 0.313 |
+| **LightGCN L3 d64, default config on GPU (`runs/lgcn_L3_d64`)** | 0.0934 | 0.0689 | 0.0668 | 0.0490 | 0.313 |
+
+The GPU run is the default config (batch 8192, lr 1e-3, 100 epochs) on a GTX 1660 Ti, about 50 s per
+epoch, 82 minutes in total. It is selected on `expert_select` users (val R@20 0.0940) at epoch 98 of
+100, so it had not quite converged either; more epochs may gain a little.
 
 The CPU run used `--batch_size 65536 --lr 5e-3 --epochs 60`, selected on `expert_select` users (val R@20 0.0929; best epoch 60, so it was still improving slightly at the cap). Every step propagates the full graph (~3.7 s on a laptop CPU), so the large batch cuts an epoch from ~25 to ~3 minutes; torch has no sparse support on Apple MPS. **For reported numbers, re-run the default config (batch 8192, lr 1e-3) on GPU** with `sbatch slurm/train_gpu.sbatch --layers 3 --dim 64`. The checkpoint (`best.pt`, 16 MB) is gitignored; share it out of band to run the router.
 

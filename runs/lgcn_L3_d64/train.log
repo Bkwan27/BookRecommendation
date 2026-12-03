@@ -1,0 +1,111 @@
+af1b06f (local merge of d18aaf2 #6 + a00f0cb #5)
+checkpoint selection on val role 'expert_select': 10552 users
+users=53289 items=9996 train=3301253 val=406560 test=413636
+lightgcn\model.py:51: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\Context.cpp:767.)
+  adj_tensor = torch.sparse_csr_tensor(crow_indices, col_indices, values, size=(n_nodes, n_nodes))
+lightgcn\model.py:51: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\SparseCsrTensorImpl.cpp:51.)
+  adj_tensor = torch.sparse_csr_tensor(crow_indices, col_indices, values, size=(n_nodes, n_nodes))
+device=cuda
+epoch   1 bpr=0.4618 reg=0.00025 (116s)
+epoch   2 bpr=0.3214 reg=0.00048 (115s) | val recall@20=0.0551 ndcg@20=0.0432 precision@20=0.0206 hit@20=0.2420 *
+epoch   3 bpr=0.2727 reg=0.00068 (122s)
+epoch   4 bpr=0.2361 reg=0.00091 (124s) | val recall@20=0.0637 ndcg@20=0.0488 precision@20=0.0235 hit@20=0.2788 *
+epoch   5 bpr=0.2090 reg=0.00115 (112s)
+epoch   6 bpr=0.1907 reg=0.00138 (49s) | val recall@20=0.0724 ndcg@20=0.0547 precision@20=0.0268 hit@20=0.3190 *
+epoch   7 bpr=0.1777 reg=0.00158 (49s)
+epoch   8 bpr=0.1690 reg=0.00177 (47s) | val recall@20=0.0766 ndcg@20=0.0577 precision@20=0.0282 hit@20=0.3321 *
+epoch   9 bpr=0.1608 reg=0.00195 (49s)
+epoch  10 bpr=0.1554 reg=0.00211 (47s) | val recall@20=0.0792 ndcg@20=0.0595 precision@20=0.0291 hit@20=0.3415 *
+epoch  11 bpr=0.1500 reg=0.00226 (48s)
+epoch  12 bpr=0.1459 reg=0.00240 (47s) | val recall@20=0.0807 ndcg@20=0.0606 precision@20=0.0296 hit@20=0.3451 *
+epoch  13 bpr=0.1420 reg=0.00254 (48s)
+epoch  14 bpr=0.1384 reg=0.00267 (47s) | val recall@20=0.0812 ndcg@20=0.0613 precision@20=0.0298 hit@20=0.3502 *
+epoch  15 bpr=0.1353 reg=0.00280 (48s)
+epoch  16 bpr=0.1322 reg=0.00292 (47s) | val recall@20=0.0820 ndcg@20=0.0617 precision@20=0.0301 hit@20=0.3516 *
+epoch  17 bpr=0.1296 reg=0.00304 (48s)
+epoch  18 bpr=0.1270 reg=0.00316 (47s) | val recall@20=0.0826 ndcg@20=0.0623 precision@20=0.0303 hit@20=0.3566 *
+epoch  19 bpr=0.1238 reg=0.00328 (48s)
+epoch  20 bpr=0.1215 reg=0.00340 (47s) | val recall@20=0.0832 ndcg@20=0.0626 precision@20=0.0305 hit@20=0.3596 *
+epoch  21 bpr=0.1197 reg=0.00352 (48s)
+epoch  22 bpr=0.1171 reg=0.00363 (47s) | val recall@20=0.0838 ndcg@20=0.0631 precision@20=0.0308 hit@20=0.3617 *
+epoch  23 bpr=0.1152 reg=0.00374 (48s)
+epoch  24 bpr=0.1129 reg=0.00386 (47s) | val recall@20=0.0848 ndcg@20=0.0636 precision@20=0.0312 hit@20=0.3632 *
+epoch  25 bpr=0.1115 reg=0.00397 (48s)
+epoch  26 bpr=0.1090 reg=0.00408 (48s) | val recall@20=0.0855 ndcg@20=0.0642 precision@20=0.0314 hit@20=0.3658 *
+epoch  27 bpr=0.1073 reg=0.00419 (48s)
+epoch  28 bpr=0.1055 reg=0.00430 (47s) | val recall@20=0.0858 ndcg@20=0.0644 precision@20=0.0316 hit@20=0.3675 *
+epoch  29 bpr=0.1043 reg=0.00440 (48s)
+epoch  30 bpr=0.1022 reg=0.00451 (48s) | val recall@20=0.0866 ndcg@20=0.0648 precision@20=0.0318 hit@20=0.3687 *
+epoch  31 bpr=0.1008 reg=0.00461 (48s)
+epoch  32 bpr=0.0995 reg=0.00472 (47s) | val recall@20=0.0869 ndcg@20=0.0650 precision@20=0.0320 hit@20=0.3703 *
+epoch  33 bpr=0.0981 reg=0.00482 (48s)
+epoch  34 bpr=0.0964 reg=0.00492 (47s) | val recall@20=0.0877 ndcg@20=0.0653 precision@20=0.0323 hit@20=0.3735 *
+epoch  35 bpr=0.0952 reg=0.00501 (48s)
+epoch  36 bpr=0.0939 reg=0.00511 (48s) | val recall@20=0.0883 ndcg@20=0.0656 precision@20=0.0325 hit@20=0.3753 *
+epoch  37 bpr=0.0926 reg=0.00520 (48s)
+epoch  38 bpr=0.0913 reg=0.00530 (48s) | val recall@20=0.0892 ndcg@20=0.0657 precision@20=0.0327 hit@20=0.3784 *
+epoch  39 bpr=0.0902 reg=0.00539 (48s)
+epoch  40 bpr=0.0892 reg=0.00548 (48s) | val recall@20=0.0895 ndcg@20=0.0658 precision@20=0.0328 hit@20=0.3802 *
+epoch  41 bpr=0.0881 reg=0.00556 (48s)
+epoch  42 bpr=0.0872 reg=0.00565 (47s) | val recall@20=0.0898 ndcg@20=0.0660 precision@20=0.0329 hit@20=0.3799 *
+epoch  43 bpr=0.0862 reg=0.00573 (48s)
+epoch  44 bpr=0.0850 reg=0.00581 (48s) | val recall@20=0.0893 ndcg@20=0.0659 precision@20=0.0328 hit@20=0.3788
+epoch  45 bpr=0.0840 reg=0.00589 (47s)
+epoch  46 bpr=0.0834 reg=0.00597 (47s) | val recall@20=0.0899 ndcg@20=0.0662 precision@20=0.0330 hit@20=0.3811 *
+epoch  47 bpr=0.0822 reg=0.00605 (48s)
+epoch  48 bpr=0.0816 reg=0.00613 (47s) | val recall@20=0.0901 ndcg@20=0.0664 precision@20=0.0331 hit@20=0.3833 *
+epoch  49 bpr=0.0805 reg=0.00620 (48s)
+epoch  50 bpr=0.0797 reg=0.00627 (47s) | val recall@20=0.0902 ndcg@20=0.0664 precision@20=0.0331 hit@20=0.3834 *
+epoch  51 bpr=0.0791 reg=0.00634 (48s)
+epoch  52 bpr=0.0781 reg=0.00641 (47s) | val recall@20=0.0902 ndcg@20=0.0665 precision@20=0.0332 hit@20=0.3845 *
+epoch  53 bpr=0.0773 reg=0.00648 (49s)
+epoch  54 bpr=0.0769 reg=0.00655 (48s) | val recall@20=0.0908 ndcg@20=0.0669 precision@20=0.0334 hit@20=0.3869 *
+epoch  55 bpr=0.0764 reg=0.00662 (49s)
+epoch  56 bpr=0.0756 reg=0.00668 (48s) | val recall@20=0.0909 ndcg@20=0.0670 precision@20=0.0334 hit@20=0.3864 *
+epoch  57 bpr=0.0751 reg=0.00674 (48s)
+epoch  58 bpr=0.0744 reg=0.00680 (47s) | val recall@20=0.0911 ndcg@20=0.0669 precision@20=0.0334 hit@20=0.3868 *
+epoch  59 bpr=0.0739 reg=0.00686 (48s)
+epoch  60 bpr=0.0735 reg=0.00692 (47s) | val recall@20=0.0908 ndcg@20=0.0667 precision@20=0.0334 hit@20=0.3868
+epoch  61 bpr=0.0725 reg=0.00698 (48s)
+epoch  62 bpr=0.0723 reg=0.00703 (47s) | val recall@20=0.0907 ndcg@20=0.0668 precision@20=0.0334 hit@20=0.3868
+epoch  63 bpr=0.0721 reg=0.00709 (48s)
+epoch  64 bpr=0.0713 reg=0.00714 (48s) | val recall@20=0.0913 ndcg@20=0.0668 precision@20=0.0335 hit@20=0.3886 *
+epoch  65 bpr=0.0706 reg=0.00719 (48s)
+epoch  66 bpr=0.0704 reg=0.00724 (47s) | val recall@20=0.0915 ndcg@20=0.0667 precision@20=0.0336 hit@20=0.3907 *
+epoch  67 bpr=0.0698 reg=0.00729 (48s)
+epoch  68 bpr=0.0691 reg=0.00734 (47s) | val recall@20=0.0915 ndcg@20=0.0668 precision@20=0.0336 hit@20=0.3905
+epoch  69 bpr=0.0685 reg=0.00739 (47s)
+epoch  70 bpr=0.0685 reg=0.00744 (51s) | val recall@20=0.0914 ndcg@20=0.0668 precision@20=0.0337 hit@20=0.3922
+epoch  71 bpr=0.0679 reg=0.00749 (47s)
+epoch  72 bpr=0.0672 reg=0.00753 (47s) | val recall@20=0.0913 ndcg@20=0.0668 precision@20=0.0336 hit@20=0.3911
+epoch  73 bpr=0.0671 reg=0.00758 (48s)
+epoch  74 bpr=0.0665 reg=0.00763 (48s) | val recall@20=0.0918 ndcg@20=0.0669 precision@20=0.0337 hit@20=0.3919 *
+epoch  75 bpr=0.0661 reg=0.00767 (48s)
+epoch  76 bpr=0.0658 reg=0.00772 (47s) | val recall@20=0.0919 ndcg@20=0.0670 precision@20=0.0338 hit@20=0.3925 *
+epoch  77 bpr=0.0654 reg=0.00776 (48s)
+epoch  78 bpr=0.0649 reg=0.00780 (49s) | val recall@20=0.0920 ndcg@20=0.0672 precision@20=0.0338 hit@20=0.3924 *
+epoch  79 bpr=0.0649 reg=0.00784 (49s)
+epoch  80 bpr=0.0643 reg=0.00788 (49s) | val recall@20=0.0919 ndcg@20=0.0671 precision@20=0.0338 hit@20=0.3926
+epoch  81 bpr=0.0639 reg=0.00792 (48s)
+epoch  82 bpr=0.0633 reg=0.00796 (48s) | val recall@20=0.0917 ndcg@20=0.0670 precision@20=0.0337 hit@20=0.3916
+epoch  83 bpr=0.0631 reg=0.00800 (48s)
+epoch  84 bpr=0.0627 reg=0.00804 (48s) | val recall@20=0.0920 ndcg@20=0.0673 precision@20=0.0338 hit@20=0.3922 *
+epoch  85 bpr=0.0625 reg=0.00808 (48s)
+epoch  86 bpr=0.0620 reg=0.00812 (47s) | val recall@20=0.0930 ndcg@20=0.0677 precision@20=0.0341 hit@20=0.3957 *
+epoch  87 bpr=0.0615 reg=0.00816 (48s)
+epoch  88 bpr=0.0611 reg=0.00819 (47s) | val recall@20=0.0928 ndcg@20=0.0677 precision@20=0.0340 hit@20=0.3958
+epoch  89 bpr=0.0608 reg=0.00823 (47s)
+epoch  90 bpr=0.0608 reg=0.00827 (48s) | val recall@20=0.0927 ndcg@20=0.0678 precision@20=0.0340 hit@20=0.3951
+epoch  91 bpr=0.0604 reg=0.00830 (47s)
+epoch  92 bpr=0.0599 reg=0.00833 (47s) | val recall@20=0.0934 ndcg@20=0.0681 precision@20=0.0342 hit@20=0.3986 *
+epoch  93 bpr=0.0595 reg=0.00837 (48s)
+epoch  94 bpr=0.0594 reg=0.00840 (48s) | val recall@20=0.0937 ndcg@20=0.0682 precision@20=0.0343 hit@20=0.3996 *
+epoch  95 bpr=0.0590 reg=0.00843 (48s)
+epoch  96 bpr=0.0589 reg=0.00847 (47s) | val recall@20=0.0932 ndcg@20=0.0680 precision@20=0.0341 hit@20=0.3979
+epoch  97 bpr=0.0586 reg=0.00850 (47s)
+epoch  98 bpr=0.0583 reg=0.00853 (48s) | val recall@20=0.0940 ndcg@20=0.0685 precision@20=0.0345 hit@20=0.4011 *
+epoch  99 bpr=0.0581 reg=0.00856 (48s)
+epoch 100 bpr=0.0573 reg=0.00860 (47s) | val recall@20=0.0935 ndcg@20=0.0682 precision@20=0.0343 hit@20=0.4009
+best epoch 98
+val  recall@20=0.0934 ndcg@20=0.0689 precision@20=0.0346 hit@20=0.3957
+test recall@20=0.0668 ndcg@20=0.0490 precision@20=0.0247 hit@20=0.3125
