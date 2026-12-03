@@ -37,12 +37,15 @@ python -m graphtransformer.train_graph_transformer --device cuda --out runs/gt_f
 | `common/process.py` | shared (Sacha) | the **only** place the data is cleaned, split, masked and featurised |
 | `common/metrics.py` | shared (adapted from Bryan's `lightgcn/metrics.py`) | full-ranking Recall/Precision/NDCG/Hit@K, rating metrics, baselines |
 | `common/expert.py` | shared | expert interface + per-user score standardisation for the router |
+| `common/losses.py` | shared | **the shared objective** (BPR + graded + rating) over per-user candidate lists |
+| `common/negatives.py` | shared | train-only negatives: `PairSet`, co-rating neighbours, random + hard sampling |
+| `common/val_split.py`, `common/splits/` | shared | **published val-user roles**: expert selection vs. router fit / tune |
 | `lightgcn/` | Bryan | LightGCN expert (+ MostPop baseline, FarmShare `slurm/` script) |
 | `pinsage/` | Sacha | PinSAGE expert |
 | `graphtransformer/` | Derek | graph-transformer expert |
 | `tests/` | shared | pipeline invariants, graph-transformer tests, cross-expert integration tests |
 | `runs/` | shared | `results.json` per run (each records the split `fingerprint`) |
-| `moe/` | team | router (to do) |
+| `moe/` | shared | expert adapters, router, router training + evaluation |
 
 ## Shared data pipeline (`common/`)
 
@@ -108,8 +111,14 @@ data["fingerprint"]   # write this into results.json
 
 9. **Rank the full catalogue and mask with the shared masks.** Val masks books rated in train; **test masks books rated in train and val** (any stars). Ground truth is `data["val"]` / `data["test"]`. Metrics come from `common.metrics.ranking_metrics` only.
 10. **Report** Recall/NDCG/Precision/Hit@{10, 20, 50} plus RMSE/accuracy on all held-out ratings, next to the MostPop and constant-rating baselines from `common.metrics`.
-11. **Model selection uses val Recall@20.** Test is evaluated **once**, on the selected checkpoint. Seeds are recorded.
+11. **Model selection uses val Recall@20 of the `expert_select` users** (invariant 13). Test is evaluated **once**, on the selected checkpoint. Seeds are recorded.
 12. **Same users.** Headline numbers use all users with targets (`--test-users 0`). Per-epoch val may use a fixed random sample of users.
+13. **Published val-user roles** (`common/splits/val_roles_54afd23cf75a_seed0.npz`, built by `python -m common.val_split`, loaded with `common.val_split.load_val_roles`). Val users are divided once, stratified by number of train ratings:
+    - `expert_select` (20%, 10,552 users): experts pick checkpoints here only;
+    - `router_fit` (60%, 31,662): the router trains on these users' val ratings;
+    - `router_tune` (20%, 10,552): router epoch selection.
+
+    Nobody tunes on another role's users. Test (all users) is untouched.
 
 ## MoE pipeline
 
@@ -124,16 +133,16 @@ data["fingerprint"]   # write this into results.json
                         per-user standardised scores
                                    │
               router g(u, v) = softmax(MLP(features)) over 3 experts
-                     trained on VAL users (80/20 by user)
+            trained on VAL router_fit users, tuned on router_tune
                                    │
                           report once on TEST
 ```
 
-1. **Train each expert** on train with the shared loss (invariants 6–8). Select its checkpoint on val Recall@20 and freeze it. Each implements `common.expert.Expert`: `score_all(users) -> [B, I]`, plus `rating_logits` if it has a rating head.
+1. **Train each expert** on train with the shared loss (invariants 6–8). Select its checkpoint on val Recall@20 of the `expert_select` users and freeze it. Each implements `common.expert.Expert`: `score_all(users) -> [B, I]`, plus `rating_logits` if it has a rating head.
 2. **Build the router's training data from val, not train.** Experts have fit the train edges (LightGCN propagates over all of them), so a router trained on train would learn to always trust the most overfit expert.
    - For each val user, take a fixed candidate set: val targets + ~100 negatives (random, hard, and the user's 1–2★ books).
-   - Precompute every expert's score and star probabilities for it: ~53k users × ~120 candidates × 3 experts ≈ 80 MB, so router epochs take seconds.
-   - Split val **users** 80/20 (fixed seed): 80% to fit the router, 20% to tune it.
+   - Precompute every expert's score and star probabilities for it, so router epochs take seconds.
+   - Use the published roles (invariant 13): fit on `router_fit` users, select the epoch on `router_tune` users.
 3. **Standardise scores per user** (`common.expert.standardize_per_user`) before mixing. BPR scores only matter within a user, so raw scales differ between experts.
 4. **Router** `g(u, v) = softmax(MLP(x))` over the experts. Its inputs are computed from train only:
    - log(user's train ratings), log(book's train positives);
@@ -149,7 +158,25 @@ data["fingerprint"]   # write this into results.json
    - an oracle "best expert per user" upper bound.
 6. **Analysis:** metrics broken down by user and book rating-count buckets, and the router's weights plotted against those counts. The expected pattern is LightGCN on popular books, PinSAGE on rarely rated books and light users, and attention on heavy, varied readers.
 
-Optional: joint fine-tuning of experts + router at a low learning rate. Keep it only if it beats step 5 on the held-out 20% of val users.
+Optional: joint fine-tuning of experts + router at a low learning rate. Keep it only if it beats step 5 on the `router_tune` users.
+
+### Running it (`moe/`)
+
+```bash
+python -m moe.train_router --lightgcn runs/<lightgcn run> --pinsage runs/pinsage \
+    --graph-transformer runs/<gt run> --out runs/moe      # any subset of experts works
+```
+
+| Module | What |
+|---|---|
+| `moe/experts.py` | adapters: load each expert from its trainer's run dir (fingerprint checked) behind `score_all` / `rating_logits` |
+| `moe/candidates.py` | router training data: `router_fit` users' val ratings + random/hard negatives (excluding train *and* val rated books), each expert's score standardised over the unmasked catalogue |
+| `moe/features.py` | router inputs φ(u, v), train-only (`full`, or `counts` for the baseline) |
+| `moe/router.py` | gating MLP, score mixing, star-distribution mixing, load balancing, expert dropout |
+| `moe/evaluate.py` | one-pass full-catalogue evaluation of every method, oracle, per-activity-bucket Recall@20, router weights by book popularity / user activity |
+| `moe/train_router.py` | end to end → `runs/moe/results.json`, `moe.pt`, `router_counts.pt` |
+
+The experts' expensive scoring runs once per user batch. On CPU the graph transformer dominates, so run this on a GPU (`--device cuda`).
 
 ## Experts
 
@@ -161,12 +188,11 @@ data and scores it with `common.metrics`, so a broken import or id mismatch fail
 |---|---|---|---|
 | Shared split / masks / fingerprint (inv. 1–3, 9) | yes | yes | yes |
 | Leak-free features, no to_read positives (4–5) | n/a (IDs only) | yes | yes |
-| Shared objective incl. rating head (6–7) | **no**: plain BPR, uniform negatives | **no**: item–item max-margin loss | yes |
-| Model selection on val Recall@20 (11) | yes | **no**: val NDCG@20 | yes |
-| `common.expert.Expert` interface for the router | to add | to add | to add |
+| Shared objective incl. rating head (6–7) | **no**: plain BPR, uniform negatives | **no**: item–item max-margin loss | yes (`common.losses`) |
+| Model selection on val Recall@20 of `expert_select` users (11, 13) | yes | **no**: NDCG@20 on all val users | yes |
+| Router adapter (`moe/experts.py`) | yes (no rating head) | yes (no rating head) | yes (with rating head) |
 
-The **no** rows must be resolved before the router is trained (see the MoE pipeline). Plain-BPR
-LightGCN and max-margin PinSAGE stay as baselines.
+The router already works with experts that lack a rating head: their star distributions are left out of the mixture. The **no** rows should still be resolved for the final comparison; `common.losses.shared_objective` and `common.negatives.sample_negatives` are ready to use. Plain-BPR LightGCN and max-margin PinSAGE stay as baselines.
 
 
 ### Graph transformer (`graphtransformer/`)

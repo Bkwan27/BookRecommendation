@@ -1,0 +1,152 @@
+"""MoE router: unit tests + an end-to-end run on the synthetic processed data with all three experts
+saved in their trainers' run-dir formats and re-loaded through moe.experts."""
+import json
+from dataclasses import asdict
+
+import numpy as np
+import pytest
+import torch
+
+from common.process import load_item_features, load_processed
+from moe.router import Router, expert_dropout, load_balance, mix_scores, mix_star_logprob, uniform_gates
+
+
+# ---------------------------------------------------------------- unit tests
+def test_mixture_of_identical_experts_is_the_expert():
+    lp = torch.randn(2, 3, 5).log_softmax(-1)
+    lps = torch.stack([lp, lp], 2)
+    g = torch.rand(2, 3, 2).softmax(-1)
+    assert torch.allclose(mix_star_logprob(g, lps, torch.tensor([True, True])), lp, atol=1e-5)
+    only_first = mix_star_logprob(g, torch.stack([lp, torch.zeros_like(lp)], 2), torch.tensor([True, False]))
+    assert torch.allclose(only_first, lp, atol=1e-5)
+    assert mix_star_logprob(g, lps, torch.tensor([False, False])) is None
+
+
+def test_gates_respect_availability_and_balance():
+    r = Router(4, 3)
+    avail = torch.tensor([[True, False, True], [False, True, False]])
+    g = r(torch.randn(2, 5, 4), avail)
+    assert torch.allclose(g.sum(-1), torch.ones(2, 5)) and (g[0, :, 1] == 0).all() and (g[1, :, 1] == 1).all()
+    valid = torch.ones(2, 5, dtype=torch.bool)
+    assert torch.isclose(load_balance(uniform_gates(torch.ones(2, 3, dtype=torch.bool), 5), valid), torch.tensor(1.0))
+    one_hot = torch.zeros(2, 5, 3); one_hot[..., 0] = 1
+    assert torch.isclose(load_balance(one_hot, valid), torch.tensor(3.0))
+    z = torch.tensor([[[1.0, 9.0, -1.0]]])
+    assert torch.isclose(mix_scores(torch.tensor([[[0.5, 0.0, 0.5]]]), z, torch.tensor([[True, False, True]])),
+                         torch.tensor(0.0))
+
+
+def test_expert_dropout_keeps_one():
+    avail = torch.ones(1000, 3, dtype=torch.bool)
+    d = expert_dropout(avail, 0.9, torch.Generator().manual_seed(0))
+    assert d.any(-1).all() and d.sum() < avail.sum()
+
+
+# ---------------------------------------------------------------- experts saved like their trainers
+@pytest.fixture(scope="module")
+def runs(processed_dir, tmp_path_factory):
+    from lightgcn import data as ldata
+    from lightgcn.model import LightGCN, normalized_adj
+    from pinsage.pinsage import Config as PCfg, fit as pfit
+    from graphtransformer.features import book_features_from
+    from graphtransformer.models.graph_transformer import GraphTransformerRecommender
+    from common.negatives import corated_neighbors
+
+    root = tmp_path_factory.mktemp("runs")
+    data, feats = load_processed(processed_dir), load_item_features(processed_dir)
+    fp = data["fingerprint"]
+    torch.manual_seed(0)
+    # LightGCN (lightgcn/train.py format)
+    ds = ldata.load(str(processed_dir))
+    lg = LightGCN(ds.n_users, ds.n_items, normalized_adj(ds.train, ds.n_users, ds.n_items), 8, 2)
+    (root / "lgcn").mkdir()
+    torch.save(lg.state_dict(), root / "lgcn" / "best.pt")
+    (root / "lgcn" / "results.json").write_text(json.dumps({"fingerprint": fp, "args": {"dim": 8, "layers": 2}}))
+    # PinSAGE (pinsage/pinsage.py format)
+    cfg = PCfg(data=str(processed_dir), out=str(root / "pinsage"), epochs=1, pairs_per_epoch=256,
+               batch_size=128, num_negatives=16, num_walks=5, num_neighbors=3, dim=8)
+    pm, _, _ = pfit(cfg, data, feats, torch.device("cpu"))
+    (root / "pinsage").mkdir()
+    torch.save(pm.state_dict(), root / "pinsage" / "model.pt")
+    (root / "pinsage" / "results.json").write_text(json.dumps({"fingerprint": fp, "config": asdict(cfg)}))
+    # Graph transformer (graphtransformer/train_graph_transformer.py format)
+    a = {"dim": 8, "heads": 2, "layers": 1, "dropout": 0.1, "id_dropout": 0.1, "graph_nbrs": 5, "max_context": 32}
+    nb = corated_neighbors(data["train_all"], data["n_items"], k=5, n_users=data["n_users"])
+    gt = GraphTransformerRecommender(book_features_from(feats), data["n_items"], d=8, heads=2, layers=1,
+                                     nbrs=nb, n_graph_nbrs=5)
+    (root / "gt").mkdir()
+    torch.save({"model": gt.state_dict(), "args": a}, root / "gt" / "best.pt")
+    (root / "gt" / "results.json").write_text(json.dumps({"fingerprint": fp}))
+    return {"lightgcn": root / "lgcn", "pinsage": root / "pinsage", "graph_transformer": root / "gt"}, (lg, pm, gt)
+
+
+def test_experts_round_trip_from_run_dirs(processed_dir, runs):
+    from lightgcn.train import make_scorer
+    from moe.experts import load_experts
+    data = load_processed(processed_dir)
+    paths, (lg, _, _) = runs
+    experts = load_experts({k: str(v) for k, v in paths.items()}, data, processed_dir)
+    users = np.arange(6)
+    assert torch.allclose(experts[0].score_all(users), make_scorer(lg.eval())(users), atol=1e-5)
+    for e in experts:
+        s = e.score_all(users)
+        assert s.shape == (6, data["n_items"]) and torch.isfinite(s).all(), e.name
+    rl = experts[2].rating_logits(users, torch.zeros(6, 4, dtype=torch.long))
+    assert rl.shape == (6, 4, 5) and experts[0].rating_logits(users, None) is None
+
+
+def test_wrong_fingerprint_is_rejected(processed_dir, runs, tmp_path):
+    from moe.experts import LightGCNExpert
+    data = load_processed(processed_dir)
+    paths, _ = runs
+    bad = tmp_path / "lgcn"; bad.mkdir()
+    (bad / "best.pt").write_bytes((paths["lightgcn"] / "best.pt").read_bytes())
+    (bad / "results.json").write_text(json.dumps({"fingerprint": "000000000000", "args": {"dim": 8, "layers": 2}}))
+    with pytest.raises(ValueError):
+        LightGCNExpert.from_run(bad, data, processed_dir)
+
+
+def test_router_candidates_do_not_leak(processed_dir, runs):
+    from moe.candidates import build_router_data
+    from moe.experts import load_experts
+    from common.negatives import corated_neighbors
+    data = load_processed(processed_dir)
+    experts = load_experts({k: str(v) for k, v in runs[0].items()}, data, processed_dir)
+    users = np.flatnonzero(np.diff(data["val"].indptr) > 0)[:10]
+    nb = corated_neighbors(data["train_all"], data["n_items"], k=20, n_users=data["n_users"])
+    rd = build_router_data(experts, data, users, nbrs=nb, n_random=8, n_hard=4, hard_rank=(2, 20))
+    train = set(zip(data["train_all"]["user"].tolist(), data["train_all"]["item"].tolist()))
+    val = {(u, i): r for u, i, r in zip(*(data["val_rows"][k].tolist() for k in ("user", "item", "rating")))}
+    for j, u in enumerate(rd.users):
+        for i, lab, ok in zip(rd.items[j].tolist(), rd.label[j].tolist(), rd.valid[j].tolist()):
+            if not ok:
+                continue
+            assert (u, i) not in train, "a train-rated book is a router candidate"
+            assert (lab == 0) == ((u, i) not in val) and (lab == 0 or val[(u, i)] == lab)
+    assert torch.isfinite(rd.z[rd.valid]).all() and rd.has_head.tolist() == [False, False, True]
+
+
+def test_train_router_end_to_end(processed_dir, runs, tmp_path, monkeypatch):
+    import common.val_split as vs
+    from moe.train_router import main
+    data = load_processed(processed_dir)
+    monkeypatch.setattr(vs, "SPLIT_DIR", tmp_path / "splits")
+    vs.write_published(data)
+    paths, _ = runs
+    out = tmp_path / "moe"
+    main(["--lightgcn", str(paths["lightgcn"]), "--pinsage", str(paths["pinsage"]),
+          "--graph-transformer", str(paths["graph_transformer"]), "--processed-dir", str(processed_dir),
+          "--epochs", "2", "--n-random", "8", "--n-hard", "4", "--hard-rank", "2", "10",
+          "--batch-users", "16", "--eval-batch", "16", "--out", str(out)])
+    res = json.loads((out / "results.json").read_text())
+    assert res["fingerprint"] == data["fingerprint"]
+    methods = res["test"]["methods"]
+    assert set(methods) == {"expert:lightgcn", "expert:pinsage", "expert:graph_transformer", "uniform",
+                            "moe", "router_counts"}
+    for m in methods.values():
+        assert 0.0 <= m["recall@20"] <= 1.0
+    best_single = max(methods[f"expert:{n}"]["recall@20"] for n in ("lightgcn", "pinsage", "graph_transformer"))
+    assert res["test"]["oracle_best_expert_per_user"]["recall@20"] >= best_single - 1e-9
+    for g in res["test"]["gates"]["moe"]["by_book_popularity_quintile"]:
+        assert sum(g) == 0 or abs(sum(g) - 1) < 1e-4
+    assert (out / "moe.pt").exists() and (out / "router_counts.pt").exists()

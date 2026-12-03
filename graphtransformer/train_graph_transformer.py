@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from common.process import DEFAULT_PROCESSED
+from common.process import DEFAULT_PROCESSED, load_processed
+from common.val_split import load_val_roles
 from .data import load_dataset
 from .evaluate import baselines, evaluate
 from .features import load_book_features
@@ -72,7 +73,8 @@ def parse_args(argv=None):
     a("--rating-loss", default="ce", choices=["ce", "mse"])
     # run control
     a("--max-users", type=int, default=0, help="train on a random subset of users (debug)")
-    a("--eval-users", type=int, default=2000, help="val users per epoch (0 = all)")
+    a("--eval-users", type=int, default=2000,
+      help="cap on the expert_select val users used per epoch for checkpoint selection (0 = all)")
     a("--test-users", type=int, default=0, help="test users at the end (0 = all)")
     a("--device", default="auto")
     a("--out", default="runs/graph_transformer")
@@ -119,7 +121,10 @@ def main(argv=None):
     if args.max_users:
         train_users = rng.choice(train_users, min(args.max_users, len(train_users)), replace=False)
     all_users = np.arange(ds.n_users)
-    val_users = None if not args.eval_users else rng.choice(all_users, args.eval_users, replace=False)
+    # checkpoint selection only on the published expert_select val users (never the router's users)
+    select = load_val_roles(load_processed(args.processed_dir))["expert_select"]
+    val_users = select if not args.eval_users or args.eval_users >= len(select) else \
+        np.sort(rng.choice(select, args.eval_users, replace=False))
     test_users = None if not args.test_users else rng.choice(all_users, args.test_users, replace=False)
     if args.max_users:   # debug runs: evaluate users we trained on
         val_users = train_users[:args.eval_users or None]
