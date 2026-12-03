@@ -189,7 +189,7 @@ data and scores it with `common.metrics`, so a broken import or id mismatch fail
 | Shared split / masks / fingerprint (inv. 1–3, 9) | yes | yes | yes |
 | Leak-free features, no to_read positives (4–5) | n/a (IDs only) | yes | yes |
 | Shared objective incl. rating head (6–7) | **no**: plain BPR, uniform negatives | **no**: item–item max-margin loss | yes (`common.losses`) |
-| Model selection on val Recall@20 of `expert_select` users (11, 13) | yes | **no**: NDCG@20 on all val users | yes |
+| Model selection on val Recall@20 of `expert_select` users (11, 13) | yes | yes | yes |
 | Router adapter (`moe/experts.py`) | yes (no rating head) | yes (no rating head) | yes (with rating head) |
 
 The router already works with experts that lack a rating head: their star distributions are left out of the mixture. The **no** rows should still be resolved for the final comparison; `common.losses.shared_objective` and `common.negatives.sample_negatives` are ready to use. Plain-BPR LightGCN and max-margin PinSAGE stay as baselines.
@@ -222,6 +222,15 @@ python -m graphtransformer.train_graph_transformer --max-users 4000 --epochs 2 -
 - **GPU use:** batch sampling runs on the CPU. If the GPU is underused, raise `--batch-size` and the learning rate.
 - **Output:** `runs/<name>/results.json` holds the args, fingerprint, per-epoch val history, test metrics and baselines.
 
+| Model (fingerprint `54afd23cf75a`) | val R@20 | test R@20 | test N@20 | test Hit@20 | test RMSE | test star acc. |
+|---|---|---|---|---|---|---|
+| Graph transformer d64 L2, default config (`runs/gt_d64_L2`) | 0.1032* | 0.0640 | 0.0475 | 0.314 | 0.853 | 0.490 |
+| Constant baselines (train mean / majority star) | | | | | 0.966 | 0.379 |
+
+\*Best epoch 21 of 25, on the trainer's fixed sample of 2,000 `expert_select` users (`--eval-users`
+default), so epochs 15–25 are within noise; test covers all 52,963 users and all 599,154 held-out
+ratings. Trained in about 25 minutes on a GTX 1660 Ti (6 GB), about 1 GB of GPU memory.
+
 ### LightGCN (`lightgcn/`, Bryan)
 
 Implicit-feedback LightGCN (He et al., 2020): ratings ≥ 4 are positive interactions. It is trained
@@ -241,9 +250,17 @@ sbatch slurm/train_gpu.sbatch --layers 3 --dim 64
 ```
 CPU training is too slow to be practical (more than 15 minutes per epoch), so use the GPU script.
 
-| Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 |
-|---|---|---|---|---|
-| Popularity | 0.0483 | 0.0383 | 0.0399 | 0.0313 |
+| Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 | test Hit@20 |
+|---|---|---|---|---|---|
+| Popularity | 0.0483 | 0.0383 | 0.0399 | 0.0313 | 0.187 |
+| LightGCN L3 d64, CPU run (`runs/lgcn_L3_d64_bs65k_lr5e-3`) | 0.0931 | 0.0686 | 0.0664 | 0.0486 | 0.313 |
+| **LightGCN L3 d64, default config on GPU (`runs/lgcn_L3_d64`)** | 0.0934 | 0.0689 | 0.0668 | 0.0490 | 0.313 |
+
+The GPU run is the default config (batch 8192, lr 1e-3, 100 epochs) on a GTX 1660 Ti, about 50 s per
+epoch, 82 minutes in total. It is selected on `expert_select` users (val R@20 0.0940) at epoch 98 of
+100, so it had not quite converged either; more epochs may gain a little.
+
+The CPU run used `--batch_size 65536 --lr 5e-3 --epochs 60`, selected on `expert_select` users (val R@20 0.0929; best epoch 60, so it was still improving slightly at the cap). Every step propagates the full graph (~3.7 s on a laptop CPU), so the large batch cuts an epoch from ~25 to ~3 minutes; torch has no sparse support on Apple MPS. **For reported numbers, re-run the default config (batch 8192, lr 1e-3) on GPU** with `sbatch slurm/train_gpu.sbatch --layers 3 --dim 64`. The checkpoint (`best.pt`, 16 MB) is gitignored; share it out of band to run the router.
 
 ### PinSAGE (`pinsage/`, Sacha)
 
@@ -258,11 +275,46 @@ First draft, following PinSAGE (Ying et al., 2018):
    shared across the batch.
 5. **Scoring:** user query = normalised mean of the user's latest train positives; score =
    cosine + book bias.
+6. **Selection:** the best epoch on val Recall@20 of the `expert_select` users (`--select-role`,
+   default `expert_select`; `all` = every val user, which overlaps the router's users; the router's
+   own roles are rejected).
+   `results.json` reports `val_select` (those users), `val` (all val users) and `test` (all test users).
 
 ```bash
 python -m pinsage.pinsage                      # writes runs/pinsage/results.json
 python -m pinsage.pinsage --dim 64 --epochs 10
+# the reported run: lr 3e-4, val checked every 400k pairs (~1/8 of an epoch) instead of every epoch
+python -m pinsage.pinsage --out runs/pinsage_sweep/lr3e-4 --lr 3e-4 --pairs-per-epoch 400000 --epochs 40 --patience 6
 ```
+
+| Model (fingerprint `54afd23cf75a`) | val R@20 | val N@20 | test R@20 | test N@20 | test Hit@20 |
+|---|---|---|---|---|---|
+| PinSAGE d128, lr 3e-4 (`runs/pinsage_sweep/lr3e-4`) | 0.1117 | 0.0888 | 0.0640 | 0.0490 | 0.299 |
+
+Selected on `expert_select` users (val R@20 0.1116) after 4M pairs, about 1.2 epochs; each run's
+`train.log` has its curve. It is the best of a small sweep, every run checking val every 400k pairs
+and selected on `expert_select` val R@20 only (about a minute each on a GTX 1660 Ti):
+
+| Run (`runs/pinsage_ppe400k`, `runs/pinsage_sweep/*`) | `expert_select` val R@20 | test R@20 |
+|---|---|---|
+| **lr 3e-4** (reported) | **0.1116** | 0.0640 |
+| default (lr 1e-3) | 0.1096 | 0.0644 |
+| dropout 0.4 | 0.1092 | 0.0629 |
+| dim 64 | 0.1086 | 0.0638 |
+| user query = latest 10 train books (`--recent 10`) | 0.1002 | 0.0648 |
+| user query = all train books (`--recent 0`) | 0.0743 | 0.0555 |
+
+- **Check interval:** val R@20 peaks early and then declines while the training loss keeps falling.
+  Checking only once per full epoch (the default) is too coarse: that run's first check (val R@20
+  0.1057) was already its best.
+- **Val and test disagree slightly:** several runs with lower val R@20 have higher test R@20. All test
+  numbers except `--recent 0` are within 0.002. Checkpoints and configs are chosen on val only
+  (invariant 11), so the reported row is the val winner. Being the best of six on the same users also
+  flatters its val number a little; test is unaffected.
+- **Possible temporal effect (untested):** a longer user query (`--recent 10`) is worse on val but
+  best on test, consistent with test being further in time from the user's train books than val is.
+
+The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run the router.
 
 ## Running on Colab / a GPU cluster
 
