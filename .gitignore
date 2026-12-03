@@ -8,3 +8,7 @@ checkpoints/
 .venv-gpu/
 data/processed/
 runs/slurm-*.out
+
+# precomputed MoE expert score matrices (2 GB each)
+runs/*/scores/*.npy
+runs/*/scores/*.npz
