@@ -25,22 +25,6 @@ tracks where the work stands. Update the date and the sections below whenever th
 with each other). Then `sacha/final-experts`, whose diff by then shrinks to the run results, the
 README results rows and this file.
 
-## Data and protocol
-- **Data:** goodbooks-10k with the `common.process` defaults: 53,289 users and 9,996 books. Ratings
-  are split per user in time order: 4,766,464 train, 599,154 val, 599,154 test. Fingerprint
-  `54afd23cf75a`. Rebuild with `python -m common.process` (about 15 s); the output goes to
-  `data/processed/`, which is gitignored.
-- **Val-user roles** (`common/splits/val_roles_54afd23cf75a_seed0.npz`, loaded with
-  `common.val_split.load_val_roles`):
-
-  | Role | Users | Val targets | Used for |
-  |---|---|---|---|
-  | `expert_select` | 10,552 | 81,249 | each expert's checkpoint selection, only |
-  | `router_fit` | 31,662 | 244,430 | training the router (experts frozen) |
-  | `router_tune` | 10,552 | 80,881 | router epoch selection |
-
-  The committed file reproduces exactly on Windows with NumPy 2.1.1 and on Derek's machine.
-
 ## Rules that matter most
 - **Selection:** experts pick checkpoints and configs on val Recall@20 of `expert_select` users
   only. The router fits on `router_fit` and tunes on `router_tune`. Nobody tunes on another role's
@@ -73,14 +57,6 @@ transformer's star accuracy is 0.490, against 0.379 for always predicting the ma
 `runs/lgcn_L3_d64/best.pt` (16 MB), `runs/pinsage_sweep/lr3e-4/model.pt` (13 MB) and
 `runs/gt_d64_L2/best.pt` (55 MB).
 
-**Reproduce** (each was trained on a GTX 1660 Ti, 6 GB):
-```bash
-python -m lightgcn.train --data_dir data/processed --layers 3 --dim 64 --name lgcn_L3_d64   # ~82 min
-python -m pinsage.pinsage --data data/processed --out runs/pinsage_sweep/lr3e-4 --lr 3e-4 \
-    --pairs-per-epoch 400000 --epochs 40 --patience 6                                     # ~1-2 min
-python -m graphtransformer.train_graph_transformer --processed-dir data/processed \
-    --device cuda --out runs/gt_d64_L2                                                   # ~25 min
-```
 Every expert uses at most about 1.1 GB of GPU memory, so all three can train side by side on a 6 GB
 card.
 
@@ -155,6 +131,8 @@ Minor:
 - **Versions this was verified with:** Python 3.12, torch 2.11.0+cu128, NumPy 2.1.1, SciPy 1.15.0,
   pandas 3.0.6, pytest 9.2.0, on Windows with a GTX 1660 Ti. Derek's runs were on macOS (CPU; no
   sparse support on Apple MPS). The cluster path is `slurm/train_gpu.sbatch` (see the README).
+- **Val split:** the committed `common/splits/val_roles_54afd23cf75a_seed0.npz` reproduces exactly
+  on Windows with NumPy 2.1.1 and on Derek's machine.
 - **Background jobs on Windows:** if Claude Code stops a background shell (for example under RAM
   pressure), the Python training process it started can keep running and still write its log.
   Check for the process before restarting a run.
