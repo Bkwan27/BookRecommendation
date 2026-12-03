@@ -8,25 +8,33 @@ tracks where the work stands. Update the date and the sections below whenever th
 - **All three experts have final checkpoints** on the shared split (fingerprint `54afd23cf75a`), each
   selected on `expert_select` val users only. On test they are within 0.003 Recall@20 of each other
   (0.064–0.067), well above popularity (0.040).
-- **A preliminary router run is done, and the plain average of the three experts beats both
-  learned routers**, on test (Recall@20 0.0820 against 0.0788 for the MoE and 0.0785 counts-only)
-  and on val `router_tune` users. All three improve on the best single expert (0.0668) by 18–23%.
-  The run predates #4's fixes, so its router rows need a re-run; see "Preliminary router run".
-- **#4 is the only open PR, and it now holds everything.** On 2026-12-03 Bryan merged #7
-  (`sacha/final-experts`) into #4's branch, which also marked #5 and #6 as merged. Derek pushed the
-  review fixes (`e5112d2`, see below) and asked Sacha and Bryan for a final review.
+- **The router has run on the fixed code (`runs/moe`), and the plain average of the three experts
+  beats both learned routers**, on val (`router_tune` users) and on test (Recall@20 0.0820 against
+  0.0791 for the MoE and 0.0785 counts-only). All three are 18–23% above the best single expert
+  (0.0668). See "Router runs".
+- **Bryan's #8 adds a second router pipeline and an EASE expert.** On his older expert checkpoints,
+  a fixed weighting tuned on `router_tune` beats uniform (0.0866 against 0.0830), and EASE alone gets
+  0.0794. Those checkpoints selected on all val users, so #8's numbers can't be reported until it
+  is rescored with the final checkpoints. See "Score-matrix router (#8)".
+- **Two open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
+  into it, which also marked #5 and #6 as merged); Derek pushed the review fixes (`e5112d2`) and
+  Sacha approved it. #8 is Bryan's, against `main`.
 
 ## Branches and PRs
 
 | PR | Branch → base | Author | What | State |
 |---|---|---|---|---|
-| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (published val roles, shared loss and negatives, router, one-pass evaluation), plus #5, #6 and #7 below | Open: fixes pushed (`e5112d2`), waiting on a final review from Sacha and Bryan |
+| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (published val roles, shared loss and negatives, router, one-pass evaluation), plus #5, #6 and #7 below | Open: fixes pushed (`e5112d2`); approved by Sacha, Bryan's review pending |
 | #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
+| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; branched from #4 before `e5112d2` | Open: its numbers come from non-compliant expert runs and need a rescore |
 
-**What's left to merge:** only #4, into `main`. `main` hasn't changed since #3 (2026-11-11). The
-branches of #5, #6 and #7 are finished; start new work from `derek/moe-shared`.
+**What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). #8 contains
+#4's commits up to `868a491`, so once #4 is in, #8's diff shrinks to Bryan's own commit. The two
+merge cleanly. After Bryan merges `main` into #8, `moe.experts` refuses its
+`runs/moe_{lightgcn,pinsage,gt}` (no `select_role`), which enforces the rescore. Start new work
+from `derek/moe-shared` until #4 merges, then from `main`.
 
 **Pull before pushing to `derek/moe-shared`, and never force-push it.** A force-push from a copy
 older than the #7 merge would silently drop #5, #6 and #7 from #4.
@@ -72,8 +80,8 @@ card.
   0.853 against 0.966 for always predicting the mean rating.
 - **Val and test rank the experts differently.** On val, PinSAGE leads clearly and LightGCN is last;
   on test, LightGCN is best. Val-to-test drops: PinSAGE ~43%, graph transformer ~38%, LightGCN ~29%.
-  The preliminary MoE router does give LightGCN almost no weight, but it also loses to the plain
-  average on val, so the problem isn't only the val-to-test shift (see "Preliminary router run").
+  The MoE router does give LightGCN little weight (2–14%), but it also loses to the plain average
+  on val, so the problem isn't only the val-to-test shift (see "Router runs").
 - **The MoE has to win per user.** With the averages this close, the oracle gap (best expert per
   user minus the best single expert) shows how much any router can gain. It is large: 0.131 against
   0.067 on test.
@@ -89,46 +97,67 @@ card.
 - **The graph transformer plateaued** from about epoch 15; differences after that are within the
   noise of the 2,000-user sample.
 
-## Preliminary router run (`runs/moe_prelim`, Sacha, 2026-12-03)
-The three final experts, default router settings, on code at `9348fba`, i.e. **before** #4's fixes
-in `e5112d2`. Both routers stopped early and kept epoch 9. Val is all 10,552 `router_tune` users
-(`val_router_tune.json`, evaluated afterwards for analysis; the routers picked their epoch on 3,000
-of them). Test is all 52,963 test users.
+## Router runs (`runs/moe`, Sacha, 2026-12-03)
+The reported run: the three final experts and default router settings, on the fixed code
+(`22bfee0`, after `e5112d2`). The MoE kept epoch 14 of 19, the counts-only router epoch 5 of 10.
+Val is all 10,552 `router_tune` users (`runs/moe/val_router_tune.json`, evaluated afterwards for
+analysis; the routers picked their epoch on 3,000 of them). Test is all 52,963 test users.
 
 | Method | Val R@20 | Test R@20 | Test N@20 | Test Hit@20 | Test R@50 |
 |---|---|---|---|---|---|
 | LightGCN alone | 0.0941 | 0.0668 | 0.0490 | 0.313 | 0.134 |
 | PinSAGE alone | 0.1115 | 0.0640 | 0.0490 | 0.299 | 0.122 |
 | Graph transformer alone | 0.0950 | 0.0640 | 0.0475 | 0.314 | 0.124 |
-| **Uniform average** | **0.1351** | **0.0820** | **0.0606** | **0.374** | **0.158** |
-| MoE router | 0.1275 | 0.0788 | 0.0588 | 0.372 | 0.149 |
-| Counts-only router | 0.1255 | 0.0785 | 0.0580 | 0.370 | 0.150 |
+| **Uniform average** | **0.1351** | **0.0820** | **0.0606** | 0.374 | **0.158** |
+| MoE router | 0.1270 | 0.0791 | 0.0589 | **0.376** | 0.150 |
+| Counts-only router | 0.1258 | 0.0785 | 0.0580 | 0.368 | 0.150 |
 | Oracle (best expert per user) | 0.1898 | 0.1311 | | | |
 
 - **Each expert alone reproduces its own run's test numbers exactly**, so the adapters and the
   one-pass evaluation agree with the expert trainers.
 - **Combining experts is where the gain is.** The uniform average is 23% above LightGCN on test
-  Recall@20; both routers are about 18% above it, so learning the weights gives back part of that.
+  Recall@20; both routers are about 18% above it, so learning per-user weights gives back part of
+  that.
+- **The val winner is the uniform average**, on every val metric. It is the method to report unless
+  something beats it on `router_tune` (see #8). The MoE's slightly higher test Hit@20 can't be used
+  to pick it.
 - **It isn't the val-to-test shift.** Uniform also beats both routers on the `router_tune` users,
   so the router learns worse-than-uniform weights on the same kind of users it was tuned on.
-- **Weights** (mean gate on each user's top 20): the MoE gives LightGCN about 1%, the graph
-  transformer 55–88% (most on unpopular books and light users) and PinSAGE 11–45% (rising with book
-  popularity). The counts-only router gives LightGCN 14–35%. **Val and test weights match within
-  0.01 in every bucket**; what changes between the splits is how good each expert is.
+- **Weights** (mean gate on each user's top 20): the MoE gives the graph transformer 56–87% (most on
+  unpopular books), PinSAGE 11–31% and LightGCN 2–14% (rising with book popularity). The
+  counts-only router gives LightGCN 14–35%. Val and test weights match within 0.014 in every bucket.
+- **The weights aren't stable from run to run.** Against the preliminary run below, only
+  `e5112d2`'s feature and cache changes differ, yet LightGCN's share went from about 1% to 2–14% and
+  the selected epoch from 9 to 14, while test Recall@20 moved by 0.0003. Run a few `--seed`s before
+  the report reads anything into the weights.
 - **The oracle is about twice the best expert.** That overstates what routing can gain (it is the
   best of three noisy per-user scores), but there is room above uniform.
 - **Untested guess at the cause:** the router trains on 116 candidates per user (the user's val
   ratings, low stars included, plus 64 random and 32 hard negatives) with a star-graded loss. That
   probably favours the graph transformer, which was trained to order rated books by star, and
   penalises LightGCN on the hard negatives. Full-catalogue Recall@20 is a different task.
-- **What `e5112d2` changes here:**
-  - The logged `rating` loss (3.6–3.7) is inflated by the old dropout bug. That term gives the
-    router no gradient, so it doesn't affect any ranking number.
-  - The router features (new `book_year_unknown` column) and the tune cache (now float32) changed,
-    so the two router rows can move a little. The saved `moe.pt` and `router_counts.pt` don't load
-    with the new features.
-  - The expert-alone, uniform and oracle rows don't depend on any change in `e5112d2`. The PinSAGE
-    eval-mode fix doesn't change its scores, because `scorer()` computes them in eval mode.
+- **Preliminary run** (`runs/moe_prelim`, code at `9348fba`, before `e5112d2`): identical expert,
+  uniform and oracle rows, and test Recall@20 0.0788 (MoE) and 0.0785 (counts-only). Its logged
+  `rating` loss (3.6–3.7, against about 1.09 now) was inflated by the dropout bug, which never
+  affected a ranking, because that term gives the router no gradient. Its saved routers don't load
+  with the new features.
+
+## Score-matrix router (#8, Bryan, 2026-12-03)
+`moe/train_score_router.py` trains over precomputed `[users × books]` score matrices
+(`moe/score_experts.py`, 2 GB each, gitignored), so router epochs are cheap. It starts from
+grid-searched global weights (`--init grid`), uses BPR or listwise loss, and can add a popularity
+expert and an EASE expert (`moe/score_ease.py`, tuned on `expert_select`). It fits on `router_fit`
+and picks epochs, grid weights and the reported method on `router_tune`. The sweep runs on the
+cluster (`runs/moe_v4_sweep.sh`, `slurm/expert.sbatch`).
+- **Results so far** (test Recall@20, from the PR description): the 3-expert sweep picked the
+  grid-tuned fixed weighting, 0.0866, against 0.0830 for uniform; its learned per-user router stayed
+  at the grid weights. EASE alone gets 0.0794, above every graph expert. The four runs with EASE are
+  pending.
+- **Not reportable yet:** its experts (`runs/moe_{lightgcn,pinsage,gt}`) picked their checkpoints
+  on all val users, the router's included (README invariants 11–13). The PR says so and plans to
+  rescore with the final checkpoints once they're shared.
+- **Read with `runs/moe`:** a tuned global weighting helps, and per-user routing hasn't so far.
+  `moe.train_router` has no global-weights method; #8 does.
 
 ## #4 review items: fixed (Derek, 2026-12-03)
 All of Sacha's review comments on #4 are addressed, each with a regression test (41 tests).
@@ -163,41 +192,40 @@ Minor, also fixed:
   (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`.
 
 ## Next steps
-1. **#4: final review, then merge.** Sacha and Bryan review `e5112d2`; then #4 merges into `main`,
-   and nothing else is left to merge. Follow-up code changes (step 3) go in new PRs against `main`.
-2. **Reported router run on the fixed code** (`runs/moe`), on `derek/moe-shared` (or `main` once #4
-   is in):
+1. **Share the three final checkpoints with Bryan** (about 84 MB, listed under "Final expert
+   checkpoints"). This is what blocks a compliant #8 sweep. Agree on one location for them, for
+   example on the cluster, where the sweep runs.
+2. **Merge #4** once Bryan has reviewed it; Sacha has approved. Then Bryan merges `main` into #8.
+3. **Rerun #8 on the final checkpoints:**
    ```bash
-   python -m moe.train_router --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
-       --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --device cuda --out runs/moe
+   python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
+       --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe/scores
    ```
-   - Pass `--processed-dir data/processed`: the default is an absolute path, and it ends up in
-     `results.json`.
-   - Report each expert alone, the uniform average, the counts-only router, the MoE and the oracle
-     (README "MoE pipeline", step 5). The checkpoints are on Sacha's machine.
-3. **Make the router beat the uniform average, or report that it doesn't.** In this order:
-   1. **Uniform as a floor:** start the router at uniform gates (zero-initialise its last layer),
-      or let epoch selection compare against uniform on `router_tune`. This is a code change in
-      `moe/`, Derek's area.
-   2. **Sweep** `--balance` (for example 0.1 and 1) and the candidate mix (`--n-hard 0`, more
-      `--n-random`). Choose on `router_tune` only. Each run takes about 40 min on Sacha's laptop.
-   3. **Save the `router_tune` evaluation and gates** in `train_router`'s `results.json`, so that
-      comparing val with test doesn't need an ad hoc script.
-
-   **Decide on val:** if no router beats uniform on `router_tune`, the uniform average is the
-   headline method, and the MoE is reported as a negative result with its weight analysis. Never
-   choose by test.
-4. **Checkpoints:** agree on one shared location for the three files above.
-5. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
+   Then re-run `runs/moe_v4_sweep.sh`, and drop `runs/moe_{lightgcn,pinsage,gt}` or label them as
+   non-compliant.
+   - **Cross-check the two pipelines:** #8's expert-alone and uniform test numbers should match
+     `runs/moe` (uniform 0.0820). A mismatch means they score or mask differently.
+4. **Choose the reported method on `router_tune` only**, among each expert alone, the uniform
+   average, the grid-tuned weighting, and the MoE from either pipeline, with and without EASE. Never
+   choose by test. So far (`runs/moe`) uniform beats the MoE on val. If nothing beats uniform, report
+   it as the headline and the MoE as a negative result with its weight analysis.
+5. **`moe.train_router` follow-ups**, only if the report uses its weights: run 2–3 `--seed`s,
+   because the weights vary between runs, and save the `router_tune` evaluation and weights in its
+   `results.json`, which today needs an ad hoc script. #8's grid initialisation already covers the
+   "uniform as a floor" idea, so don't build it here. Each run takes about 40 min on Sacha's laptop
+   and needs `--processed-dir data/processed`; the default is an absolute path that ends up in
+   `results.json`.
+6. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
    PinSAGE on their own losses for the headline numbers, and add a shared-loss PinSAGE only as an
    ablation if time allows. Until a second expert has a rating head, the MoE's star prediction is
    just the graph transformer's, and the rating term doesn't train the router at all.
-6. **Analysis and report:**
+7. **Analysis and report:**
    - the uniform average as a baseline in every table, and the oracle gap;
+   - EASE, a non-graph model that beats every graph expert alone in #8, next to the graph experts;
    - metrics by user-activity and book-popularity buckets;
    - router weights against those buckets, on val and on test;
    - RMSE and accuracy next to the constant baselines.
-7. **Optional:**
+8. **Optional:**
    - PinSAGE `--epochs 0` crash (Sacha, see "Other small open items");
    - a longer LightGCN run;
    - make PinSAGE's defaults reproduce the reported run.
