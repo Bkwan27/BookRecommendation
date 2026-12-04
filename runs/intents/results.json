@@ -15,7 +15,7 @@
     "lightgcn": "runs/lgcn_L3_d64",
     "pinsage": "runs/pinsage_sweep/lr3e-4",
     "graph_transformer": "runs/gt_d64_L2",
-    "processed_dir": "/Users/derek/.claude/jobs/c4bf5847/tmp/repo/.claude/worktrees/graph-transformer/data/processed",
+    "processed_dir": "data/processed",
     "grid_step": 0.25,
     "no_split": false,
     "fit_users": 4000,
