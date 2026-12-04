@@ -256,7 +256,9 @@ def test_score_matrix_pipeline_end_to_end(processed_dir, runs, tmp_path, monkeyp
     assert res["fingerprint"] == data["fingerprint"]
     assert (res["fit_role"], res["select_role"]) == ("router_fit", "router_tune")
     roles = vs.load_val_roles(data)
-    assert res["n_fit_users"] == len(roles["router_fit"]) and res["n_sel_users"] == len(roles["router_tune"])
+    assert res["n_fit_users"] == len(roles["router_fit"])
+    assert res["grid_split"] == "half"                       # grid and selection users are disjoint halves
+    assert res["n_grid_users"] + res["n_sel_users"] == len(roles["router_tune"])
     for name in ("expert:lightgcn", "expert:ease", "uniform_avg", "router:grid", "moe"):
         assert 0.0 <= res["test"][name]["recall@20"] <= 1.0
     assert res["test"]["selected"]["method"] in res["sel_val"]

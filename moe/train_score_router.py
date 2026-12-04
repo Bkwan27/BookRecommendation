@@ -410,6 +410,9 @@ def main(argv=None):
     a("--curriculum-epochs", type=int, default=0,
       help="ramp hard negatives in linearly over this many epochs (0 = all hard negatives from epoch 1)")
     a("--grid-step", type=float, default=0.05, help="simplex grid step for the searched global weights")
+    a("--grid-split", choices=["half", "shared"], default="half",
+      help="half: grid-search the global weights on a fixed half of router_tune and select epochs and the "
+           "method on the other half; shared: use all of router_tune for both (in-sample for the grid mix)")
     a("--sel-users", type=int, default=0, help="cap on held-out val users used for selection (0 = all)")
     a("--init", choices=["uniform", "grid"], default="uniform",
       help="routers start from the uniform mix or the grid-searched global weights (learned residual)")
@@ -447,15 +450,23 @@ def main(argv=None):
     roles = load_val_roles(data, VAL_ROLES_SEED)
     fit_users, sel_users = roles["router_fit"], roles["router_tune"]
     val_users = np.flatnonzero(np.diff(data["val"].indptr) > 0)
+    if args.grid_split == "half":
+        # fixed split (independent of --seed), so every config grid-searches on the same users
+        perm = np.random.default_rng(12345).permutation(sel_users)
+        grid_users, sel_users = np.sort(perm[:len(perm) // 2]), np.sort(perm[len(perm) // 2:])
+    else:
+        grid_users = sel_users
     if args.sel_users:
         sel_users = np.sort(rng.choice(sel_users, min(args.sel_users, len(sel_users)), replace=False))
     if args.debug_users:
         fit_users = np.sort(rng.choice(fit_users, min(args.debug_users, len(fit_users)), replace=False))
         sel_users = np.sort(rng.choice(sel_users, min(args.debug_users // 4, len(sel_users)), replace=False))
-    log(f"val users with targets: {len(val_users):,} -> router_fit {len(fit_users):,} / "
-        f"router_tune {len(sel_users):,} (expert_select {len(roles['expert_select']):,} unused)")
+        grid_users = np.sort(rng.choice(grid_users, min(args.debug_users // 4, len(grid_users)), replace=False))
+    log(f"val users with targets: {len(val_users):,} -> router_fit {len(fit_users):,} / router_tune: "
+        f"grid {len(grid_users):,}, select {len(sel_users):,} ({args.grid_split}) "
+        f"(expert_select {len(roles['expert_select']):,} unused)")
 
-    grid_w, grid_info = grid_search_weights(scorer, data, sel_users, len(args.experts), args.grid_step, log)
+    grid_w, grid_info = grid_search_weights(scorer, data, grid_users, len(args.experts), args.grid_step, log)
     args._prior = grid_w if args.init == "grid" else None
     tr = build_candidates(data, scorer, fit_users, args.n_rand, args.n_hard, args.hard_pool, rng,
                           mix_w=args._prior)
@@ -569,6 +580,7 @@ def main(argv=None):
            "args": {k: v for k, v in vars(args).items() if not k.startswith("_")},
            "fit_role": "router_fit", "select_role": "router_tune",
            "n_fit_users": int(len(fit_users)), "n_sel_users": int(len(sel_users)),
+           "grid_split": args.grid_split, "n_grid_users": int(len(grid_users)),
            "routers": router_info, "global_weights": dict(zip(args.experts, gw)),
            "grid_weights": dict(zip(args.experts, grid_w.tolist())), "grid_search": grid_info,
            "test": results, "sel_val": val_sel, "test_by_user_bucket": buckets,
@@ -580,8 +592,9 @@ def main(argv=None):
                      "transformer has a star head.",
                      "Router fits on router_fit and selects on router_tune (published val roles); every "
                      "expert in expert_runs (EASE included) selected on expert_select.",
-                     "Grid weights are searched on the same router_tune users that pick epochs and the "
-                     "method, which gives the epoch-0 (grid) mix a small in-sample advantage.",
+                     "grid_split=half: grid weights are searched on one fixed half of router_tune; epochs "
+                     "and the reported method are picked on the other half (sel_val). grid_split=shared "
+                     "uses all of router_tune for both, which favours the epoch-0 (grid) mix.",
                      "router_weights_by_* average the gates over test TARGET pairs; moe.evaluate "
                      "averages over each user's top-20 recommendations. Not directly comparable."]}
     (out / "results.json").write_text(json.dumps(res, indent=2))
