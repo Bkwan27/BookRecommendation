@@ -287,7 +287,7 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
     a("--lightgcn"); a("--pinsage"); a("--graph-transformer")
-    a("--processed-dir", default=str(DEFAULT_PROCESSED))
+    a("--processed-dir", default="data/processed")
     a("--grid-step", type=float, default=0.25)
     a("--no-split", action="store_true", help="skip the two-group balanced_split search (K^2 weightings)")
     a("--fit-users", type=int, default=4000, help="router_fit users for the grid search (0 = all)")
