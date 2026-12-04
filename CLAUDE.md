@@ -12,10 +12,11 @@ tracks where the work stands. Update the date and the sections below whenever th
   beats both learned routers**, on val (`router_tune` users) and on test (Recall@20 0.0820 against
   0.0791 for the MoE and 0.0785 counts-only). All three are 18–23% above the best single expert
   (0.0668). See "Router runs".
-- **Bryan's #8 adds a second router pipeline and an EASE expert.** On his older expert checkpoints,
-  a fixed weighting tuned on `router_tune` beats uniform (0.0866 against 0.0830), and EASE alone gets
-  0.0794. Those checkpoints selected on all val users, so #8's numbers can't be reported until it
-  is rescored with the final checkpoints. See "Score-matrix router (#8)".
+- **Bryan's #8 adds a second router pipeline and an EASE expert.** All of Sacha's review items are
+  fixed and the non-compliant expert runs are gone. One gap is open (`.gitignore`), and the rescore
+  on the final checkpoints hasn't run yet. Its earlier numbers (a tuned fixed weighting 0.0866
+  against 0.0830 for uniform; EASE alone 0.0794) came from the old expert runs and can't be
+  reported. See "Score-matrix router (#8)".
 - **Two open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
   into it, which also marked #5 and #6 as merged); Derek pushed the review fixes (`e5112d2`) and
   Sacha approved it. #8 is Bryan's, against `main`.
@@ -28,13 +29,12 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
-| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; branched from #4 before `e5112d2` | Open: reviewed by Sacha (comments); its numbers come from non-compliant expert runs and need a rescore |
+| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes pushed (`8b521e9`, `034a440`); waiting on the `.gitignore` fix and the rescore |
 
-**What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). #8 contains
-#4's commits up to `868a491`, so once #4 is in, #8's diff shrinks to Bryan's own commit. The two
-merge cleanly. After Bryan merges `main` into #8, `moe.experts` refuses its
-`runs/moe_{lightgcn,pinsage,gt}` (no `select_role`), which enforces the rescore. Start new work
-from `derek/moe-shared` until #4 merges, then from `main`.
+**What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). Bryan merged
+`derek/moe-shared` into #8 (`9a1c704`), so #8 contains all of #4, and merging #8 alone would also
+mark #4 as merged. Merging #4 first keeps #8's diff to Bryan's own work. The two merge cleanly.
+Start new work from `derek/moe-shared` until #4 merges, then from `main`.
 
 **Pull before pushing to `derek/moe-shared`, and never force-push it.** A force-push from a copy
 older than the #7 merge would silently drop #5, #6 and #7 from #4.
@@ -152,18 +152,29 @@ analysis; the routers picked their epoch on 3,000 of them). Test is all 52,963 t
 
 ## Score-matrix router (#8, Bryan, 2026-12-03)
 `moe/train_score_router.py` trains over precomputed `[users × books]` score matrices
-(`moe/score_experts.py`, 2 GB each, gitignored), so router epochs are cheap. It starts from
-grid-searched global weights (`--init grid`), uses BPR or listwise loss, and can add a popularity
-expert and an EASE expert (`moe/score_ease.py`, tuned on `expert_select`). It fits on `router_fit`
-and picks epochs, grid weights and the reported method on `router_tune`. The sweep runs on the
-cluster (`runs/moe_v4_sweep.sh`, `slurm/expert.sbatch`).
-- **Results so far** (test Recall@20, from the PR description): the 3-expert sweep picked the
-  grid-tuned fixed weighting, 0.0866, against 0.0830 for uniform; its learned per-user router stayed
-  at the grid weights. EASE alone gets 0.0794, above every graph expert. The four runs with EASE are
-  pending.
-- **Not reportable yet:** its experts (`runs/moe_{lightgcn,pinsage,gt}`) picked their checkpoints
-  on all val users, the router's included (README invariants 11–13). The PR says so and plans to
-  rescore with the final checkpoints, which are now in the `checkpoints-v1` release.
+(`moe/score_experts.py`, 2 GB each, written to `runs/moe_scores/`), so router epochs are cheap. It
+starts from grid-searched global weights (`--init grid`), uses BPR or listwise loss, and can add a
+popularity expert and an EASE expert (`moe/score_ease.py`, tuned on `expert_select`). It fits on
+`router_fit`. By default (`--grid-split half`), it searches the grid weights on a fixed half of
+`router_tune` and picks epochs and the reported method on the other half. The README has a section
+on it. The sweep runs on the cluster: `runs/moe_score_sweep.sh` rescores the three final experts,
+then EASE, then trains five router configs into `runs/moe_score_*` (`slurm/expert.sbatch`).
+- **Review fixes** (`8b521e9`, `034a440`, 2026-12-03; checked by Sacha, 41 tests pass on #8):
+  - `meta.json` records each expert run's fingerprint and `select_role`, and `train_score_router`
+    refuses any expert not selected on `expert_select` (a test covers this).
+  - The default paths (`runs/moe_scores`, `runs/moe_score`) no longer collide with `runs/moe`.
+  - An end-to-end test on the synthetic data, a README section, the slurm Python path, no
+    `--val-seed` flag, and `ValueError` instead of bare `assert`s.
+  - The grid search and the selection use disjoint halves of `router_tune` (review item 6).
+  - The non-compliant `runs/moe_{lightgcn,pinsage,gt}` are dropped.
+- **Open: `.gitignore`.** Its patterns (`runs/*/scores/*.npy`, `*.npz`) match only the old
+  `runs/moe/scores/` layout, not `runs/moe_scores/`. After the sweep, `git add runs/` would stage
+  the ~2 GB matrices, and GitHub rejects files over 100 MB. Sacha flagged it on #8 (2026-12-03); the
+  fix is `runs/moe_scores/*.npy` and `runs/moe_scores/*.npz`, which keeps `meta.json` committable.
+- **Earlier results, not reportable** (test Recall@20, from the PR description, on the old expert
+  runs that selected on all val users): the 3-expert sweep picked the grid-tuned fixed weighting,
+  0.0866, against 0.0830 for uniform, and its per-user router stayed at the grid weights. EASE alone
+  got 0.0794, above every graph expert.
 - **Read with `runs/moe`:** a tuned global weighting helps, and per-user routing hasn't so far.
   `moe.train_router` has no global-weights method; #8 does.
 
@@ -201,22 +212,16 @@ Minor, also fixed:
 
 ## Next steps
 1. **Merge #4** once Bryan has reviewed it; Sacha has approved.
-2. **#8: fixes, then a rescore on the final checkpoints (Bryan).** Sacha reviewed #8 on 2026-12-03
-   (a comment review) and posted the `checkpoints-v1` release there.
-   - Merge `derek/moe-shared` (or `main`, once #4 is in) into #8, so that `moe.experts` checks
-     every run while scoring.
-   - Fix the review's items 1–2. `train_score_router` must refuse score matrices whose expert runs
-     didn't select on `expert_select`, and its default output paths must stop colliding with
-     `runs/moe`.
-   - Fetch the checkpoints (see "Final expert checkpoints"), then rescore:
-     ```bash
-     python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
-         --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe_scores
-     ```
-   - Re-run `runs/moe_v4_sweep.sh` (pointed at the new scores directory), and drop
-     `runs/moe_{lightgcn,pinsage,gt}` or label them as non-compliant.
-   - **Cross-check the two pipelines:** #8's expert-alone and uniform test numbers should match
-     `runs/moe` (uniform 0.0820). A mismatch means they score or mask differently.
+2. **#8: the `.gitignore` fix, then the rescore and sweep (Bryan).** The review fixes are in (see
+   "Score-matrix router (#8)"). What's left:
+   - Add `runs/moe_scores/*.npy` and `runs/moe_scores/*.npz` to `.gitignore`, before the sweep.
+   - Fetch the checkpoints (see "Final expert checkpoints") and run `runs/moe_score_sweep.sh` on
+     the cluster.
+   - Commit each run's `results.json` and `log.txt`, plus `runs/moe_scores/meta.json`, and update
+     the PR description, which still shows the old numbers.
+   - **Cross-check the two pipelines (Sacha):** #8's expert-alone and uniform test numbers should
+     match `runs/moe` (uniform 0.0820). A mismatch means they score or mask differently. If they
+     match, Sacha approves #8.
 3. **Choose the reported method on `router_tune` only**, among each expert alone, the uniform
    average, the grid-tuned weighting, and the MoE from either pipeline, with and without EASE. Never
    choose by test. So far (`runs/moe`) uniform beats the MoE on val. If nothing beats uniform, report
