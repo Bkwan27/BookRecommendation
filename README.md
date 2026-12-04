@@ -178,6 +178,37 @@ python -m moe.train_router --lightgcn runs/<lightgcn run> --pinsage runs/pinsage
 
 The experts' expensive scoring runs once per user batch. On CPU the graph transformer dominates, so run this on a GPU (`--device cuda`).
 
+### Intent-aware recommendations (`moe/intents.py`)
+
+An add-on to the router, not a replacement. `moe.train_router` answers "what's the best list overall?". `moe.intents` lets the user say what they want and routes to the experts that are good at it.
+
+**Why:** on val users, which expert wins depends on the *book*, not the user. The graph transformer wins on books that continue the user's library (same author or same series as a train book): it puts 32% of liked same-series books in the top 20, against 15–23% for the others. PinSAGE and LightGCN win on new-author books, where the graph transformer gets 2%. Per-user traits (activity, popularity of what they read, genre spread) don't predict the winner, which is why routers built on user statistics lose to the plain average.
+
+| Mode | User says | Selection objective (on `router_fit`) | Extra rule |
+|---|---|---|---|
+| `balanced` | no preference | Recall@20 on all liked held-out books | |
+| `balanced_split` | no preference | the same, with separate weights for continuation books and for the rest | |
+| `familiar` | "more like my library" | Recall@20 on **continuation** books | |
+| `discover` | "something new" | Recall@20 on **discovery** books | continuation books are filtered out |
+| `uniform` | baseline | plain average | |
+
+Each mode is a fixed weighting of the frozen experts. Weights come from a simplex grid (`--grid-step`, default 0.25), selected on `router_fit` users, checked on `router_tune` users, and test is evaluated once (invariants 11–13).
+
+Each mode is reported on its own target type, plus metrics that need no targets (so they aren't sparse):
+- `cont_share`: share of continuation books in the top 20;
+- `authors`: distinct authors in the top 20;
+- `novelty`: mean popularity percentile, where 0 = most popular;
+- `coverage`: share of the catalogue recommended to anyone.
+
+`tradeoff_val.png` plots continuation recall against discovery recall as the weights slide from `familiar` to `discover`.
+
+```bash
+python -m moe.intents --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
+    --graph-transformer runs/gt_d64_L2 --device cuda --out runs/intents
+```
+
+Serving: `moe.intents.IntentRecommender(experts, data, feats, modes).recommend(users, "discover", k=10)` returns book ids; `-1` means fewer than k books are eligible.
+
 ## Experts
 
 All three load `common.process.load_processed()`, rank the full catalogue with the shared masks and
