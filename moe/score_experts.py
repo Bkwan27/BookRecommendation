@@ -1,10 +1,13 @@
 """Precompute every frozen expert's full score matrix [U x I] (train history only) for the router.
 
-    python -m moe.score_experts --lightgcn runs/moe_lightgcn --pinsage runs/moe_pinsage \
-        --graph-transformer runs/moe_gt --out runs/moe/scores
+    python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
+        --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe_scores
 
 Writes <out>/<expert>.npy (float32 [n_users, n_items]) plus, for the graph transformer (the only
 expert with a rating head), expected stars / argmax stars on every val and test held-out rating.
+<out>/meta.json records each expert's run dir, split fingerprint and ``select_role``;
+moe.train_score_router refuses experts whose entry doesn't say ``select_role == "expert_select"``
+(moe.experts already refuses such runs here, at load time).
 """
 from __future__ import annotations
 
@@ -26,7 +29,7 @@ def main(argv=None):
     p.add_argument("--lightgcn")
     p.add_argument("--pinsage")
     p.add_argument("--graph-transformer")
-    p.add_argument("--out", default="runs/moe/scores")
+    p.add_argument("--out", default="runs/moe_scores")
     p.add_argument("--batch-users", type=int, default=0, help="0 = per-expert default")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args(argv)
@@ -38,6 +41,9 @@ def main(argv=None):
     runs = {"lightgcn": args.lightgcn, "pinsage": args.pinsage, "graph_transformer": args.graph_transformer}
     meta_path = out / "meta.json"
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    if meta.get("fingerprint", data["fingerprint"]) != data["fingerprint"]:
+        raise ValueError(f"{out} holds scores for split {meta['fingerprint']}, not {data['fingerprint']}; "
+                         "use a fresh --out")
     meta["fingerprint"] = data["fingerprint"]
 
     for name, run_dir in runs.items():
@@ -81,7 +87,9 @@ def main(argv=None):
                 inv = np.empty_like(order)
                 inv[order] = np.arange(len(order))
                 np.savez(out / f"gt_stars_{split}.npz", expected=exp_r[inv], argmax=cls[inv])
-        meta[name] = {"run_dir": run_dir, "seconds": round(time.time() - t0, 1)}
+        res = json.loads((Path(run_dir) / "results.json").read_text())   # from_run checked it
+        meta[name] = {"run_dir": run_dir, "fingerprint": res["fingerprint"],
+                      "select_role": res["select_role"], "seconds": round(time.time() - t0, 1)}
         meta_path.write_text(json.dumps(meta, indent=2))
         print(f"{name}: done in {time.time() - t0:.0f}s", flush=True)
         del expert

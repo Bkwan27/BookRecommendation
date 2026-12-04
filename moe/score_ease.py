@@ -1,6 +1,6 @@
 """EASE (Steck 2019) as an extra frozen expert for the MoE router.
 
-    python -m moe.score_ease --out runs/moe/scores
+    python -m moe.score_ease --processed-dir data/processed --out runs/moe_scores
 
 Closed form item-item model: B = argmin ||X - XB||^2 + lam ||B||^2, diag(B) = 0, solved as
 P = (X^T X + lam I)^-1, B = -P / diag(P), diag(B) = 0. Scores = X B.
@@ -23,6 +23,8 @@ from common.metrics import ranking_metrics
 from common.process import DEFAULT_PROCESSED, load_processed
 from common.val_split import load_val_roles
 
+VAL_ROLES_SEED = 0   # the published split every expert was selected with; no flag, so it cannot drift
+
 
 def ease_B(X: sp.csr_matrix, lam: float, device) -> torch.Tensor:
     Xt = torch.as_tensor(X.toarray(), device=device)
@@ -37,10 +39,9 @@ def ease_B(X: sp.csr_matrix, lam: float, device) -> torch.Tensor:
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--processed-dir", default=str(DEFAULT_PROCESSED))
-    p.add_argument("--out", default="runs/moe/scores")
+    p.add_argument("--out", default="runs/moe_scores")
     p.add_argument("--lams", type=float, nargs="+", default=[100, 300, 1000, 3000, 10000])
     p.add_argument("--variants", nargs="+", default=["pos", "all"])
-    p.add_argument("--val-seed", type=int, default=0, help="seed of the published val-role split")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args(argv)
     device = torch.device(args.device)
@@ -50,11 +51,12 @@ def main(argv=None):
     out = Path(args.out)
     meta_path = out / "meta.json"
     meta = json.loads(meta_path.read_text())
-    assert meta["fingerprint"] == data["fingerprint"], "scores dir is from a different split"
+    if meta.get("fingerprint") != data["fingerprint"]:
+        raise ValueError(f"{out} holds scores for split {meta.get('fingerprint')}, not {data['fingerprint']}")
 
     Xs = {"pos": data["train"].astype(np.float32),
           "all": (data["seen_before_val"] > 0).astype(np.float32)}
-    tune = load_val_roles(data, args.val_seed)["expert_select"]
+    tune = load_val_roles(data, VAL_ROLES_SEED)["expert_select"]
 
     sweep, best = [], None
     for var in args.variants:

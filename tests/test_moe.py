@@ -220,3 +220,48 @@ def test_graph_transformer_debug_run_is_labelled_and_refused(processed_dir, tmp_
     assert res["select_role"] == "debug_max_users"
     with pytest.raises(ValueError):
         GraphTransformerExpert.from_run(out, load_processed(processed_dir), processed_dir)
+
+
+# ---------------------------------------------------------------- score-matrix router (PR #8)
+def test_score_matrix_pipeline_end_to_end(processed_dir, runs, tmp_path, monkeypatch):
+    """moe.score_experts -> moe.score_ease -> moe.train_score_router on the synthetic data, and the
+    router refuses score matrices from runs that weren't selected on expert_select."""
+    import common.val_split as vs
+    from moe.score_ease import main as ease_main
+    from moe.score_experts import main as score_main
+    from moe.train_score_router import main as router_main
+    data = load_processed(processed_dir)
+    monkeypatch.setattr(vs, "SPLIT_DIR", tmp_path / "splits")
+    vs.write_published(data)
+    paths, _ = runs
+    scores = tmp_path / "scores"
+    score_main(["--lightgcn", str(paths["lightgcn"]), "--pinsage", str(paths["pinsage"]),
+                "--graph-transformer", str(paths["graph_transformer"]), "--processed-dir", str(processed_dir),
+                "--out", str(scores), "--device", "cpu"])
+    ease_main(["--processed-dir", str(processed_dir), "--out", str(scores), "--lams", "10", "100",
+               "--device", "cpu"])
+    meta = json.loads((scores / "meta.json").read_text())
+    assert meta["fingerprint"] == data["fingerprint"]
+    for e in ("lightgcn", "pinsage", "graph_transformer", "ease"):
+        assert meta[e]["select_role"] == "expert_select"
+        assert np.load(scores / f"{e}.npy").shape == (data["n_users"], data["n_items"])
+
+    out = tmp_path / "router"
+    common = ["--processed-dir", str(processed_dir), "--scores", str(scores), "--n-rand", "8",
+              "--n-hard", "4", "--hard-pool", "20", "--epochs", "2", "--batch-size", "16",
+              "--grid-step", "0.5", "--device", "cpu"]
+    router_main(common + ["--experts", "lightgcn", "pinsage", "graph_transformer", "ease", "--init", "grid",
+                          "--loss", "listwise", "--out", str(out)])
+    res = json.loads((out / "results.json").read_text())
+    assert res["fingerprint"] == data["fingerprint"]
+    assert (res["fit_role"], res["select_role"]) == ("router_fit", "router_tune")
+    roles = vs.load_val_roles(data)
+    assert res["n_fit_users"] == len(roles["router_fit"]) and res["n_sel_users"] == len(roles["router_tune"])
+    for name in ("expert:lightgcn", "expert:ease", "uniform_avg", "router:grid", "moe"):
+        assert 0.0 <= res["test"][name]["recall@20"] <= 1.0
+    assert res["test"]["selected"]["method"] in res["sel_val"]
+
+    meta["pinsage"]["select_role"] = None                    # e.g. scores from a pre-roles run
+    (scores / "meta.json").write_text(json.dumps(meta))
+    with pytest.raises(ValueError):
+        router_main(common + ["--out", str(tmp_path / "refused")])

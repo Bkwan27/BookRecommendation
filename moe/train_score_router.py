@@ -1,9 +1,9 @@
 """Score-matrix MoE router: train over PRECOMPUTED frozen-expert scores and report test once.
 
     python -m moe.score_experts --lightgcn runs/<lgcn> --pinsage runs/<pinsage> \
-        --graph-transformer runs/<gt> --out runs/moe/scores      # one [U x I] matrix per expert
-    python -m moe.score_ease --out runs/moe/scores                # optional EASE expert
-    python -m moe.train_score_router --scores runs/moe/scores --out runs/moe_v3_ease_list \
+        --graph-transformer runs/<gt> --out runs/moe_scores      # one [U x I] matrix per expert
+    python -m moe.score_ease --out runs/moe_scores                # optional EASE expert
+    python -m moe.train_score_router --scores runs/moe_scores --out runs/moe_score_ease_list \
         --experts lightgcn pinsage graph_transformer ease --init grid --loss listwise ...
 
 A variant of moe.train_router (which scores experts on the fly): because every expert scores from
@@ -46,6 +46,21 @@ from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
 from common.val_split import load_val_roles
 
 EXPERT_ORDER = ("lightgcn", "pinsage", "graph_transformer")
+VAL_ROLES_SEED = 0   # the published split every expert was selected with; no flag, so it cannot drift
+
+
+def check_scores_meta(meta: dict, experts, data: dict) -> None:
+    """Refuse score matrices from another split, or from expert runs that didn't pick their checkpoint
+    on expert_select users (README invariants 1, 11, 13). "pop" is computed here from train counts."""
+    if meta.get("fingerprint") != data["fingerprint"]:
+        raise ValueError(f"expert scores are for split {meta.get('fingerprint')}, not {data['fingerprint']}")
+    for e in experts:
+        if e == "pop":
+            continue
+        role = meta.get(e, {}).get("select_role")
+        if role != "expert_select":
+            raise ValueError(f"scores for {e!r} come from a run selected on {role!r} val users, not "
+                             "'expert_select'; rescore with moe.score_experts / moe.score_ease")
 
 
 # ----------------------------------------------------------------------------------------- features
@@ -378,13 +393,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
     a("--processed-dir", default=str(DEFAULT_PROCESSED))
-    a("--scores", default="runs/moe/scores")
-    a("--out", default="runs/moe")
+    a("--scores", default="runs/moe_scores")
+    a("--out", default="runs/moe_score")
     a("--experts", nargs="+", default=list(EXPERT_ORDER))
     a("--n-rand", type=int, default=50)
     a("--n-hard", type=int, default=50)
     a("--hard-pool", type=int, default=200)
-    a("--val-seed", type=int, default=0, help="seed of the published val-role split")
     a("--epochs", type=int, default=30)
     a("--patience", type=int, default=5)
     a("--batch-size", type=int, default=256)
@@ -421,7 +435,7 @@ def main(argv=None):
 
     data = load_processed(args.processed_dir)
     meta = json.loads((Path(args.scores) / "meta.json").read_text())
-    assert meta["fingerprint"] == data["fingerprint"], "expert scores come from a different split"
+    check_scores_meta(meta, args.experts, data)
     feats = load_item_features(args.processed_dir)
     uf_np, bf_np, year_np, n_user_ratings, book_pos = user_book_features(data, feats)
     side = (torch.as_tensor(uf_np, device=device), torch.as_tensor(bf_np, device=device),
@@ -430,7 +444,7 @@ def main(argv=None):
     log(f"loaded {len(args.experts)} expert score matrices, fingerprint {data['fingerprint']}")
 
     # published val roles: fit on router_fit, select on router_tune (never expert_select) -------
-    roles = load_val_roles(data, args.val_seed)
+    roles = load_val_roles(data, VAL_ROLES_SEED)
     fit_users, sel_users = roles["router_fit"], roles["router_tune"]
     val_users = np.flatnonzero(np.diff(data["val"].indptr) > 0)
     if args.sel_users:
@@ -507,13 +521,14 @@ def main(argv=None):
     buckets = {}
     for lo, hi in zip(edges[:-1], edges[1:]):
         m = (nb >= lo) & (nb < hi)
+        if not m.any():
+            continue                                  # no users here: skip rather than write NaN
         buckets[f"train_ratings_{lo}-{hi - 1}"] = {"n_users": int(m.sum()), **{
             name: {"recall@20": float(per_user[name][0][m].mean()), "ndcg@20": float(per_user[name][1][m].mean())}
             for name in per_user}}
 
     # router weights vs counts, on test target pairs ---------------------------------------------
     full = routers["full"]
-    tc = T.tocoo()
     gates_rows = []
     with torch.no_grad():
         for s in range(0, len(test_users), 512):
@@ -529,6 +544,8 @@ def main(argv=None):
     gate_by_user = {}
     for lo, hi in zip(edges[:-1], edges[1:]):
         m = (n_user_ratings[gu] >= lo) & (n_user_ratings[gu] < hi)
+        if not m.any():
+            continue
         gate_by_user[f"train_ratings_{lo}-{hi - 1}"] = dict(zip(args.experts, gg[m].mean(0).round(4).tolist()))
     bedges = [0, 50, 200, 1000, 5000, 10 ** 9]
     gate_by_book = {}
@@ -557,12 +574,16 @@ def main(argv=None):
            "test": results, "sel_val": val_sel, "test_by_user_bucket": buckets,
            "router_weights_by_user_bucket": gate_by_user, "router_weights_by_book_bucket": gate_by_book,
            "rating_metrics_graph_transformer": stars,
-           "notes": ["LightGCN: plain BPR, uniform negatives, full-graph propagation (no target hiding).",
-                     "PinSAGE: item-item max-margin loss, selected on val NDCG@20.",
-                     "Router loss omits the rating term: only the graph transformer has a star head.",
-                     "Router fits on router_fit and selects on router_tune (published val roles). The "
-                     "LightGCN/PinSAGE/GT checkpoints in expert_runs predate the roles and picked their "
-                     "checkpoint on ALL val users (incl. router users); EASE selects on expert_select."]}
+           "notes": ["LightGCN: plain BPR, uniform negatives; PinSAGE: item-item max-margin loss.",
+                     "Router loss (BPR or listwise, 1-2 star val books as negatives) is not "
+                     "common.losses.shared_objective and has no rating term: only the graph "
+                     "transformer has a star head.",
+                     "Router fits on router_fit and selects on router_tune (published val roles); every "
+                     "expert in expert_runs (EASE included) selected on expert_select.",
+                     "Grid weights are searched on the same router_tune users that pick epochs and the "
+                     "method, which gives the epoch-0 (grid) mix a small in-sample advantage.",
+                     "router_weights_by_* average the gates over test TARGET pairs; moe.evaluate "
+                     "averages over each user's top-20 recommendations. Not directly comparable."]}
     (out / "results.json").write_text(json.dumps(res, indent=2))
     log(f"wrote {out / 'results.json'}")
 
