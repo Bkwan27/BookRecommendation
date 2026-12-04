@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-import scipy.sparse as sp
 import torch
 
+from common.negatives import corated_neighbors  # noqa: F401  (re-exported)
 from .data import Dataset, UserHistory
 
 N_RECENCY = 10
@@ -31,37 +31,6 @@ N_RECENCY = 10
 def recency_bucket(rank_from_end: np.ndarray) -> np.ndarray:
     """0 = most recent rating, then log2 buckets, capped at N_RECENCY - 1."""
     return np.minimum(np.floor(np.log2(rank_from_end + 1)).astype(np.int64), N_RECENCY - 1)
-
-
-def corated_neighbors(hist: UserHistory, n_books: int, k: int = 200, chunk: int = 1000,
-                      cache: Path | str | None = None) -> np.ndarray:
-    """Top-``k`` books by cosine co-rating similarity, from train edges only. [n_books, k]."""
-    if cache is not None and Path(cache).exists():
-        nb = np.load(cache)["nbrs"]
-        if nb.shape == (n_books, k):
-            return nb
-    users = np.repeat(np.arange(hist.n_users), hist.counts())
-    R = sp.csr_matrix((np.ones(len(users), np.float32), (users, hist.book)),
-                      shape=(hist.n_users, n_books))
-    deg = np.asarray(R.sum(0)).ravel()
-    inv = 1.0 / np.sqrt(np.maximum(deg, 1.0))
-    Rt = R.T.tocsr()
-    R = R.tocsc()
-    out = np.empty((n_books, k), dtype=np.int32)
-    for a in range(0, n_books, chunk):
-        b = min(a + chunk, n_books)
-        C = (Rt @ R[:, a:b]).toarray()                     # [n_books, b-a] co-counts
-        C *= inv[:, None]
-        C *= inv[None, a:b]
-        C[np.arange(a, b), np.arange(b - a)] = -1.0          # drop self
-        top = np.argpartition(-C, k, axis=0)[:k]              # [k, b-a] unordered
-        vals = np.take_along_axis(C, top, axis=0)
-        order = np.argsort(-vals, axis=0)
-        out[a:b] = np.take_along_axis(top, order, axis=0).T
-    if cache is not None:
-        Path(cache).parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(cache, nbrs=out)
-    return out
 
 
 @dataclass
