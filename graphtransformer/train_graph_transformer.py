@@ -19,7 +19,7 @@ import torch
 
 from common.process import DEFAULT_PROCESSED, load_processed
 from common.val_split import load_val_roles
-from .data import load_dataset
+from .data import from_processed
 from .evaluate import baselines, evaluate
 from .features import load_book_features
 from .losses import LossConfig, objective
@@ -92,7 +92,8 @@ def main(argv=None):
     print(f"device={device}")
 
     t0 = time.time()
-    ds = load_dataset(args.processed_dir, use_to_read=args.to_read)
+    data = load_processed(args.processed_dir, with_to_read=args.to_read)   # loaded once
+    ds = from_processed(data, use_to_read=args.to_read)
     if args.pos_threshold != ds.positive_threshold:
         raise SystemExit(f"--pos-threshold {args.pos_threshold} != processed threshold {ds.positive_threshold}")
     feats = load_book_features(args.processed_dir)
@@ -121,14 +122,20 @@ def main(argv=None):
     if args.max_users:
         train_users = rng.choice(train_users, min(args.max_users, len(train_users)), replace=False)
     all_users = np.arange(ds.n_users)
-    # checkpoint selection only on the published expert_select val users (never the router's users)
-    select = load_val_roles(load_processed(args.processed_dir))["expert_select"]
-    val_users = select if not args.eval_users or args.eval_users >= len(select) else \
-        np.sort(rng.choice(select, args.eval_users, replace=False))
     test_users = None if not args.test_users else rng.choice(all_users, args.test_users, replace=False)
-    if args.max_users:   # debug runs: evaluate users we trained on
+    if args.max_users:
+        # debug runs: evaluate users we trained on. These include router users, so the run is
+        # labelled and moe.experts refuses it; the val roles are not needed (or loaded) here.
+        select_role = "debug_max_users"
         val_users = train_users[:args.eval_users or None]
         test_users = train_users[:args.test_users or None]
+    else:
+        # checkpoint selection only on the published expert_select val users (never the router's)
+        select_role = "expert_select"
+        select = load_val_roles(data)["expert_select"]
+        val_users = select if not args.eval_users or args.eval_users >= len(select) else \
+            np.sort(rng.choice(select, args.eval_users, replace=False))
+    print(f"checkpoint selection on {select_role}: {len(val_users)} val users")
 
     val_base = baselines(ds, "val", val_users)
     print("val baselines:", json.dumps(val_base))
@@ -173,7 +180,8 @@ def main(argv=None):
     print("test:", json.dumps(test))
     print("test baselines:", json.dumps(test_base))
     (out / "results.json").write_text(json.dumps(
-        {"expert": "graph_transformer", "fingerprint": ds.fingerprint, "args": vars(args),
+        {"expert": "graph_transformer", "fingerprint": ds.fingerprint, "select_role": select_role,
+         "n_select_users": int(len(val_users)), "args": vars(args),
          "loss_config": asdict(loss_cfg), "history": history, "val_baselines": val_base,
          "test": test, "test_baselines": test_base}, indent=2))
     print(f"wrote {out / 'results.json'}")

@@ -21,11 +21,20 @@ import torch
 from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
 
 
-def _check_fingerprint(run_dir: Path, data: dict) -> dict:
+def _check_run(run_dir: Path, data: dict) -> dict:
+    """Refuse runs the router must not use (README invariants 1, 11, 13):
+    a different or missing split fingerprint, or a checkpoint not selected on expert_select users
+    (selecting on all val users, or on router_fit / router_tune users, leaks into the router)."""
     res = json.loads((run_dir / "results.json").read_text())
     fp = res.get("fingerprint")
-    if fp is not None and fp != data["fingerprint"]:
+    if fp is None:
+        raise ValueError(f"{run_dir}/results.json has no fingerprint; re-run with the current trainer")
+    if fp != data["fingerprint"]:
         raise ValueError(f"{run_dir} was trained on split {fp}, not {data['fingerprint']}")
+    role = res.get("select_role")
+    if role != "expert_select":
+        raise ValueError(f"{run_dir} selected its checkpoint on {role!r} val users, not 'expert_select'; "
+                         "the router would be fit / tuned on users the expert was selected on")
     return res
 
 
@@ -51,7 +60,7 @@ class LightGCNExpert:
         from lightgcn import data as ldata
         from lightgcn.model import LightGCN, normalized_adj
         run_dir = Path(run_dir)
-        args = _check_fingerprint(run_dir, data)["args"]
+        args = _check_run(run_dir, data)["args"]
         ds = ldata.load(str(data_dir))
         model = LightGCN(ds.n_users, ds.n_items, normalized_adj(ds.train, ds.n_users, ds.n_items),
                          args["dim"], args["layers"])
@@ -67,6 +76,7 @@ class PinSageExpert:
         from pinsage.pinsage import scorer
         model.to(device)
         self._score = scorer(model, hist)
+        model.eval()        # scorer() switches the model back to train mode; the expert is frozen
 
     @torch.no_grad()
     def score_all(self, users: np.ndarray) -> torch.Tensor:
@@ -79,7 +89,7 @@ class PinSageExpert:
     def from_run(cls, run_dir, data: dict, data_dir=DEFAULT_PROCESSED, device="cpu"):
         from pinsage.pinsage import Config, PinSage, history
         run_dir = Path(run_dir)
-        cfg = Config(**_check_fingerprint(run_dir, data)["config"])
+        cfg = Config(**_check_run(run_dir, data)["config"])
         feats = load_item_features(data_dir)
         n = data["n_items"]
         dummy = np.zeros((n, cfg.num_neighbors), np.int64)      # real neighbours come from the state dict
@@ -117,7 +127,7 @@ class GraphTransformerExpert:
         from graphtransformer.features import book_features_from
         from graphtransformer.models.graph_transformer import GraphTransformerRecommender
         run_dir = Path(run_dir)
-        _check_fingerprint(run_dir, data)
+        _check_run(run_dir, data)
         ck = torch.load(run_dir / "best.pt", map_location="cpu")
         a = ck["args"]
         n = data["n_items"]

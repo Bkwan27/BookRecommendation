@@ -23,6 +23,7 @@ import numpy as np
 import torch
 
 from common.losses import LossConfig, shared_objective
+from common.metrics import users_with_targets
 from common.negatives import corated_neighbors
 from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
 from common.val_split import load_val_roles
@@ -31,6 +32,8 @@ from .evaluate import evaluate_methods
 from .experts import load_experts
 from .features import FeatureBuilder
 from .router import Router, expert_dropout, load_balance, mix_scores, mix_star_logprob
+
+VAL_ROLES_SEED = 0
 
 
 def train_router(router: Router, fb: FeatureBuilder, fit: RouterData, tune_eval, *, epochs: int = 30,
@@ -50,8 +53,8 @@ def train_router(router: Router, fb: FeatureBuilder, fit: RouterData, tune_eval,
             phi = fb.build(d.users, d.items, d.z, avail)
             gates = router(phi, avail)
             score = mix_scores(gates, d.z, avail)
-            lp = mix_star_logprob(gates, d.lp, d.has_head)
-            loss, parts = shared_objective(score, d.label, d.valid, lp, loss_cfg)
+            lp, star_ok = mix_star_logprob(gates, d.lp, d.has_head)
+            loss, parts = shared_objective(score, d.label, d.valid, lp, loss_cfg, star_valid=star_ok)
             l_bal = load_balance(gates, d.valid)
             total = loss + balance * l_bal
             opt.zero_grad(); total.backward(); opt.step()
@@ -80,7 +83,6 @@ def parse_args(argv=None):
     a("--lightgcn", help="LightGCN run dir"); a("--pinsage", help="PinSAGE run dir")
     a("--graph-transformer", help="graph-transformer run dir")
     a("--processed-dir", default=str(DEFAULT_PROCESSED))
-    a("--val-seed", type=int, default=0, help="seed of the published common/val_split file")
     a("--n-random", type=int, default=64); a("--n-hard", type=int, default=32)
     a("--hard-rank", type=int, nargs=2, default=[10, 100])
     a("--epochs", type=int, default=30); a("--batch-users", type=int, default=512)
@@ -108,7 +110,8 @@ def main(argv=None):
     rng = np.random.default_rng(args.seed)
     t0 = time.time()
     data, feats = load_processed(args.processed_dir), load_item_features(args.processed_dir)
-    roles = load_val_roles(data, args.val_seed)
+    # seed 0 is the published split every expert was selected with; no flag, so it cannot drift
+    roles = load_val_roles(data, VAL_ROLES_SEED)
     experts = load_experts(runs, data, args.processed_dir, args.device)
     print(f"experts {[e.name for e in experts]} on fingerprint {data['fingerprint']} ({time.time() - t0:.0f}s)")
     nbrs = corated_neighbors(data["train_all"], data["n_items"], k=args.hard_rank[1], n_users=data["n_users"],
@@ -123,10 +126,13 @@ def main(argv=None):
                             hard_rank=tuple(args.hard_rank), seed=args.seed)
     print(f"router_fit candidates: {len(fit)} users x {fit.items.shape[1]} ({time.time() - t:.0f}s)")
 
-    # expert scores for tune users, computed once (float16) and reused every epoch
-    z_cache = {s: expert_z_all(experts, tune_users[s:s + args.eval_batch],
-                               data["seen_before_val"][tune_users[s:s + args.eval_batch]]).half()
-               for s in range(0, len(tune_users), args.eval_batch)}
+    # expert scores for tune users, computed once and reused every epoch. float32 (as at test
+    # time): float16 steps (~0.003 near the top) create ties that can change the tune epoch.
+    tune_users = users_with_targets(data["val"], tune_users)
+    z_cache = {}
+    for s in range(0, len(tune_users), args.eval_batch):
+        b = tune_users[s:s + args.eval_batch]
+        z_cache[s] = (b, expert_z_all(experts, b, data["seen_before_val"][b]))
 
     def tune_eval_for(name, fb):
         def f(router):
@@ -146,14 +152,14 @@ def main(argv=None):
         trained[name] = (router, fb)
         results[name] = {"best_tune_recall@20": best, "history": hist}
 
-    test_users = cap(np.arange(data["n_users"]), args.test_users)
+    test_users = cap(users_with_targets(data["test"]), args.test_users)   # exactly N evaluated users
     test = evaluate_methods(experts, trained, data, "test", test_users, batch_users=args.eval_batch)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     for name, (router, _) in trained.items():
         torch.save(router.state_dict(), out / f"{name}.pt")
     summary = {"model": "moe", "fingerprint": data["fingerprint"], "experts": runs, "args": vars(args),
-               "loss_config": asdict(LossConfig()), "val_roles_seed": args.val_seed,
+               "loss_config": asdict(LossConfig()), "val_roles_seed": VAL_ROLES_SEED,
                "n_fit_users": int(len(fit_users)), "n_tune_users": int(len(tune_users)),
                "routers": results, "test": test}
     (out / "results.json").write_text(json.dumps(summary, indent=2))

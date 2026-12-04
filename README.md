@@ -189,10 +189,12 @@ data and scores it with `common.metrics`, so a broken import or id mismatch fail
 | Shared split / masks / fingerprint (inv. 1–3, 9) | yes | yes | yes |
 | Leak-free features, no to_read positives (4–5) | n/a (IDs only) | yes | yes |
 | Shared objective incl. rating head (6–7) | **no**: plain BPR, uniform negatives | **no**: item–item max-margin loss | yes (`common.losses`) |
-| Model selection on val Recall@20 of `expert_select` users (11, 13) | yes | yes | yes |
+| Model selection on val Recall@20 of `expert_select` users (11, 13); records `select_role` | yes | yes | yes |
 | Router adapter (`moe/experts.py`) | yes (no rating head) | yes (no rating head) | yes (with rating head) |
 
-The router already works with experts that lack a rating head: their star distributions are left out of the mixture. The **no** rows should still be resolved for the final comparison; `common.losses.shared_objective` and `common.negatives.sample_negatives` are ready to use. Plain-BPR LightGCN and max-margin PinSAGE stay as baselines.
+**Enforced, not just agreed:** `moe/experts.py` refuses a run whose `results.json` lacks the split `fingerprint`, has a different one, or doesn't say `select_role == "expert_select"`. That covers selection on all val users, on the router's roles, and graph-transformer `--max-users` debug runs, which record `debug_max_users`.
+
+The router already works with experts that lack a rating head: their star distributions are left out of the mixture. With the graph transformer as the only rating-head expert, its renormalised weight is 1 wherever it's available, so **the router's rating term gives it no gradient**. The MoE's star prediction is the graph transformer's until a second expert has a rating head. The **no** rows should still be resolved for the final comparison; `common.losses.shared_objective` and `common.negatives.sample_negatives` are ready to use. Plain-BPR LightGCN and max-margin PinSAGE stay as baselines.
 
 
 ### Graph transformer (`graphtransformer/`)
