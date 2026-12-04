@@ -12,3 +12,5 @@ runs/slurm-*.out
 # precomputed MoE expert score matrices (2 GB each)
 runs/*/scores/*.npy
 runs/*/scores/*.npz
+runs/moe_scores/*.npy
+runs/moe_scores/*.npz
