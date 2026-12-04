@@ -1,0 +1,43 @@
+lightgcn\model.py:51: UserWarning: Sparse invariant checks are implicitly disabled. Memory errors (e.g. SEGFAULT) will occur when operating on a sparse tensor which violates the invariants, but checks incur performance overhead. To silence this warning, explicitly opt in or out. See `torch.sparse.check_sparse_tensor_invariants.__doc__` for guidance.  (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\Context.cpp:767.)
+  adj_tensor = torch.sparse_csr_tensor(crow_indices, col_indices, values, size=(n_nodes, n_nodes))
+lightgcn\model.py:51: UserWarning: Sparse CSR tensor support is in beta state. If you miss a functionality in the sparse tensor support, please submit a feature request to https://github.com/pytorch/pytorch/issues. (Triggered internally at C:\actions-runner\_work\pytorch\pytorch\pytorch\aten\src\ATen\SparseCsrTensorImpl.cpp:51.)
+  adj_tensor = torch.sparse_csr_tensor(crow_indices, col_indices, values, size=(n_nodes, n_nodes))
+experts ['lightgcn', 'pinsage', 'graph_transformer'] on fingerprint 54afd23cf75a (8s)
+router_fit candidates: 31662 users x 116 (491s)
+[moe] {"epoch": 1, "loss": 1.2304211893389303, "bpr": 0.3753255668186372, "graded": 0.6172887634846472, "rating": 1.0929024719422864, "balance": 1.1117716796936528, "tune_recall@20": 0.11582429707050323}
+[moe] {"epoch": 2, "loss": 1.222504210087561, "bpr": 0.3710826332530668, "graded": 0.6084142625331879, "rating": 1.0944289007494528, "balance": 1.0775306320959521, "tune_recall@20": 0.11766253411769867}
+[moe] {"epoch": 3, "loss": 1.2171238929994646, "bpr": 0.3669416173811882, "graded": 0.608346797766224, "rating": 1.092017746740772, "balance": 1.0513813495635986, "tune_recall@20": 0.11722218990325928}
+[moe] {"epoch": 4, "loss": 1.2153592821090453, "bpr": 0.3642241454893543, "graded": 0.6088131252796419, "rating": 1.093457120080148, "balance": 1.0453110548757738, "tune_recall@20": 0.1149425283074379}
+[moe] {"epoch": 5, "loss": 1.2133444816835466, "bpr": 0.36177308472894854, "graded": 0.6096162824861465, "rating": 1.093526505654858, "balance": 1.0518399111686214, "tune_recall@20": 0.1219133511185646}
+[moe] {"epoch": 6, "loss": 1.2117967413317772, "bpr": 0.36000549168356005, "graded": 0.6092781799454843, "rating": 1.0943043001236454, "balance": 1.0575382055774811, "tune_recall@20": 0.12051031738519669}
+[moe] {"epoch": 7, "loss": 1.2117467657212289, "bpr": 0.3596028036648227, "graded": 0.609809152541622, "rating": 1.0944787398461373, "balance": 1.0527574708384853, "tune_recall@20": 0.12326637655496597}
+[moe] {"epoch": 8, "loss": 1.2094178103631543, "bpr": 0.3578697793906735, "graded": 0.6097088802245355, "rating": 1.0933871788363303, "balance": 1.0485520189808262, "tune_recall@20": 0.12132936716079712}
+[moe] {"epoch": 9, "loss": 1.2086076294222186, "bpr": 0.35687480963045554, "graded": 0.6101741281247908, "rating": 1.0932915095360047, "balance": 1.0492860732540008, "tune_recall@20": 0.12335599958896637}
+[moe] {"epoch": 10, "loss": 1.208746990849895, "bpr": 0.3569502450766102, "graded": 0.6104094232282331, "rating": 1.0931840596660491, "balance": 1.0489677748372477, "tune_recall@20": 0.12267692387104034}
+[moe] {"epoch": 11, "loss": 1.2087444105455953, "bpr": 0.35615214561262437, "graded": 0.6115358539165989, "rating": 1.0936486547993076, "balance": 1.0408716086418397, "tune_recall@20": 0.12273801863193512}
+[moe] {"epoch": 12, "loss": 1.207282385518474, "bpr": 0.3550639061197158, "graded": 0.6110654857850844, "rating": 1.093371489355641, "balance": 1.043217783974063, "tune_recall@20": 0.12220224738121033}
+[moe] {"epoch": 13, "loss": 1.2066049095123046, "bpr": 0.35463929128262306, "graded": 0.6111899777766197, "rating": 1.092741274064587, "balance": 1.0400922144612958, "tune_recall@20": 0.12197872251272202}
+[moe] {"epoch": 14, "loss": 1.2068988392429967, "bpr": 0.35451003668769715, "graded": 0.6103973350217266, "rating": 1.0943802460547416, "balance": 1.0439759166009965, "tune_recall@20": 0.12337823212146759}
+[moe] {"epoch": 15, "loss": 1.2052098839513716, "bpr": 0.3539867953908059, "graded": 0.6101050107709823, "rating": 1.092341176925167, "balance": 1.0400880786680406, "tune_recall@20": 0.11963295191526413}
+[moe] {"epoch": 16, "loss": 1.2054803909793976, "bpr": 0.35339963051580614, "graded": 0.6102101293302351, "rating": 1.0939513944810437, "balance": 1.0398368258630075, "tune_recall@20": 0.12097243964672089}
+[moe] {"epoch": 17, "loss": 1.2056627119741132, "bpr": 0.3531464679587272, "graded": 0.6106580716948355, "rating": 1.094374414413206, "balance": 1.0433437208975516, "tune_recall@20": 0.12187188863754272}
+[moe] {"epoch": 18, "loss": 1.2048452900302025, "bpr": 0.3527156109771421, "graded": 0.6101567504867431, "rating": 1.094102611464839, "balance": 1.037452768894934, "tune_recall@20": 0.12082774192094803}
+[moe] {"epoch": 19, "loss": 1.2047819995111035, "bpr": 0.352693100610087, "graded": 0.6106838439741442, "rating": 1.0934939499824279, "balance": 1.0350080132484436, "tune_recall@20": 0.12234865128993988}
+[router_counts] {"epoch": 1, "loss": 1.2322471853225463, "bpr": 0.3745846594533613, "graded": 0.6224225932551969, "rating": 1.0929024719422864, "balance": 1.1476132485174364, "tune_recall@20": 0.1203359067440033}
+[router_counts] {"epoch": 2, "loss": 1.2275355823578373, "bpr": 0.37285479518675035, "graded": 0.6149326985882174, "rating": 1.0944289007494528, "balance": 1.1935835922918012, "tune_recall@20": 0.12119872868061066}
+[router_counts] {"epoch": 3, "loss": 1.226354056789029, "bpr": 0.3727362218403047, "graded": 0.615217920272581, "rating": 1.092017746740772, "balance": 1.1931748390197754, "tune_recall@20": 0.12003444135189056}
+[router_counts] {"epoch": 4, "loss": 1.2272818453850285, "bpr": 0.37300564637107236, "graded": 0.6150952827545905, "rating": 1.093457120080148, "balance": 1.1931592552892623, "tune_recall@20": 0.12099812179803848}
+[router_counts] {"epoch": 5, "loss": 1.2270953059196472, "bpr": 0.37279364658940223, "graded": 0.6150768149283624, "rating": 1.093526505654858, "balance": 1.1988420640268633, "tune_recall@20": 0.1216348260641098}
+[router_counts] {"epoch": 6, "loss": 1.2271166443824768, "bpr": 0.37257675682344743, "graded": 0.6147754865307962, "rating": 1.0943043001236454, "balance": 1.192686709665483, "tune_recall@20": 0.1203705444931984}
+[router_counts] {"epoch": 7, "loss": 1.2279581331437635, "bpr": 0.37320595787417504, "graded": 0.6150256260748832, "rating": 1.0944787398461373, "balance": 1.1982651352882385, "tune_recall@20": 0.12031717598438263}
+[router_counts] {"epoch": 8, "loss": 1.2265649553268188, "bpr": 0.3725945988009053, "graded": 0.6145535553655317, "rating": 1.0933871788363303, "balance": 1.1880472360118743, "tune_recall@20": 0.11943798512220383}
+[router_counts] {"epoch": 9, "loss": 1.2262375912358683, "bpr": 0.37266157231023234, "graded": 0.6138605254311715, "rating": 1.0932915095360047, "balance": 1.1999420792825761, "tune_recall@20": 0.120929054915905}
+[router_counts] {"epoch": 10, "loss": 1.2268141892648512, "bpr": 0.37292818436699526, "graded": 0.6145879462842019, "rating": 1.0931840596660491, "balance": 1.1950490782337804, "tune_recall@20": 0.12108985334634781}
+test expert:lightgcn              R@20=0.0668 N@20=0.0490
+test expert:pinsage               R@20=0.0640 N@20=0.0490
+test expert:graph_transformer     R@20=0.0640 N@20=0.0475
+test uniform                      R@20=0.0820 N@20=0.0606
+test moe                          R@20=0.0791 N@20=0.0589
+test router_counts                R@20=0.0785 N@20=0.0580
+test oracle (best expert per user) R@20=0.1311
+wrote runs\moe\results.json
