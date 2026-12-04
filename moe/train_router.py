@@ -82,7 +82,7 @@ def parse_args(argv=None):
     a = p.add_argument
     a("--lightgcn", help="LightGCN run dir"); a("--pinsage", help="PinSAGE run dir")
     a("--graph-transformer", help="graph-transformer run dir")
-    a("--processed-dir", default=str(DEFAULT_PROCESSED))
+    a("--processed-dir", default="data/processed")
     a("--n-random", type=int, default=64); a("--n-hard", type=int, default=32)
     a("--hard-rank", type=int, nargs=2, default=[10, 100])
     a("--epochs", type=int, default=30); a("--batch-users", type=int, default=512)
