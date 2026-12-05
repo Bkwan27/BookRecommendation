@@ -349,6 +349,28 @@ and selected on `expert_select` val R@20 only (about a minute each on a GTX 1660
 
 The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run the router.
 
+## The PyG Colab notebook (`notebooks/book_recommendation_pyg.ipynb`)
+
+The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, with a comment on every step. Open it in Colab with a GPU runtime and run all cells. It clones this repo, installs `torch_geometric` and uses the shared `common/` and `moe/` code.
+
+| § | What | PyG |
+|---|---|---|
+| 3 | user–book graph of train ratings, book content features, star ratings on edges | `HeteroData`, `T.ToUndirected` |
+| 5 | LightGCN expert | `torch_geometric.nn.models.LightGCN` |
+| 6 | heterogeneous GraphSAGE with book content (PinSAGE-style) | `SAGEConv`, `to_hetero` |
+| 7 | graph transformer, attention with the star rating as an edge feature | `TransformerConv`, `HeteroConv` |
+| 8 | uniform average + MoE router (best overall Recall@20) | via `moe/` |
+| 9 | intent modes (balanced / familiar / discover) on top of the router | via `moe/intents.py` |
+| 10 | "why this book?" explanations of LightGCN recommendations | `torch_geometric.explain`, `GNNExplainer` |
+
+- **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
+- **Selection:** checkpoints are chosen on `expert_select` users, and each run writes `runs/pyg_<expert>/results.json` with the fingerprint and `select_role`.
+- **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
+- **Overrides:** `NB_OVERRIDES='{"epochs": 1, "max_steps_per_epoch": 10}'` shortens training for a real-data check.
+- **Two caveats:**
+  - The PyG graph transformer is a two-tower model, unlike `graphtransformer/`, whose candidate book attends over the reader's library.
+  - The PyG experts are trained in the notebook, so their numbers will differ from the `checkpoints-v1` experts.
+
 ## Running on Colab / a GPU cluster
 
 ```bash
