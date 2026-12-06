@@ -1,6 +1,6 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-03.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-04.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
@@ -12,11 +12,12 @@ tracks where the work stands. Update the date and the sections below whenever th
   beats both learned routers**, on val (`router_tune` users) and on test (Recall@20 0.0820 against
   0.0791 for the MoE and 0.0785 counts-only). All three are 18–23% above the best single expert
   (0.0668). See "Router runs".
-- **Bryan's #8 adds a second router pipeline and an EASE expert.** All of Sacha's review items are
-  fixed and the non-compliant expert runs are gone. One gap is open (`.gitignore`), and the rescore
-  on the final checkpoints hasn't run yet. Its earlier numbers (a tuned fixed weighting 0.0866
-  against 0.0830 for uniform; EASE alone 0.0794) came from the old expert runs and can't be
-  reported. See "Score-matrix router (#8)".
+- **Bryan's #8 (score-matrix router plus an EASE expert) has been rescored on the final
+  checkpoints, and its MoE with EASE beats uniform on val.** The val winner across its five configs
+  (MoE over the three experts + EASE + popularity) gets test Recall@20 0.0979, against 0.0820 for
+  the 3-expert uniform average. Its expert-alone and uniform numbers match `runs/moe` exactly.
+  Without EASE, the per-user router doesn't move off the grid weights (0.0839). See "Score-matrix
+  router (#8)".
 - **Two open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
   into it, which also marked #5 and #6 as merged); Derek pushed the review fixes (`e5112d2`) and
   Sacha approved it. #8 is Bryan's, against `main`.
@@ -29,7 +30,7 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
-| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes pushed (`8b521e9`, `034a440`); waiting on the `.gitignore` fix and the rescore |
+| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes, `.gitignore` fix and rescore results pushed (2026-12-04); waiting on Sacha's cross-check |
 
 **What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). Bryan merged
 `derek/moe-shared` into #8 (`9a1c704`), so #8 contains all of #4, and merging #8 alone would also
@@ -167,16 +168,36 @@ then EASE, then trains five router configs into `runs/moe_score_*` (`slurm/exper
     `--val-seed` flag, and `ValueError` instead of bare `assert`s.
   - The grid search and the selection use disjoint halves of `router_tune` (review item 6).
   - The non-compliant `runs/moe_{lightgcn,pinsage,gt}` are dropped.
-- **Open: `.gitignore`.** Its patterns (`runs/*/scores/*.npy`, `*.npz`) match only the old
-  `runs/moe/scores/` layout, not `runs/moe_scores/`. After the sweep, `git add runs/` would stage
-  the ~2 GB matrices, and GitHub rejects files over 100 MB. Sacha flagged it on #8 (2026-12-03); the
-  fix is `runs/moe_scores/*.npy` and `runs/moe_scores/*.npz`, which keeps `meta.json` committable.
+- **`.gitignore`:** fixed (2026-12-04). `runs/moe_scores/*.npy` and `*.npz` are ignored, and
+  `meta.json` is committed.
+- **Rescore on the final checkpoints** (2026-12-04, `runs/moe_scores`, `runs/moe_score_*`).
+  `meta.json` shows all three `checkpoints-v1` runs with `select_role: expert_select`. Every config
+  searches its grid on the same 5,276 `router_tune` users and selects on the other 5,276. Test is
+  all test users.
+
+  | Config | Uniform test R@20 | Selected method | Selection val R@20 | Test R@20 | Test N@20 |
+  |---|---|---|---|---|---|
+  | 3 experts, listwise (`3exp_list`) | 0.0820 | grid weights | 0.1421 | 0.0839 | 0.0630 |
+  | + EASE, BPR (`ease_bpr`) | 0.0824 | grid weights | 0.1508 | 0.0890 | 0.0654 |
+  | + EASE, listwise (`ease_list`) | 0.0824 | MoE | 0.1627 | 0.0969 | 0.0752 |
+  | + EASE, listwise, t=0.5 (`ease_list_t05`) | 0.0824 | grid weights | 0.1508 | 0.0890 | 0.0654 |
+  | **+ EASE + popularity, listwise (`ease_pop_list`)** | 0.0803 | **MoE** | **0.1641** | **0.0979** | 0.0749 |
+
+  - **Cross-check passes:** the experts alone (0.0668, 0.0640, 0.0640) and the 3-expert uniform
+    average (0.0820) match `runs/moe` exactly. EASE alone gets 0.0794 (selection val 0.1285).
+  - **The val winner is `ease_pop_list`'s MoE**, 19% above uniform and 47% above the best single
+    expert on test. Its val lead over `ease_list` (0.0014 on 5,276 users) is within noise, so treat
+    the two as tied.
+  - **The per-user router only helps with EASE and listwise loss.** With the three graph experts
+    alone, and with BPR or t=0.5, no router epoch beats the grid weights, so the grid is selected.
+  - Once EASE is in, the grid weights give LightGCN 0 (PinSAGE 0.5, graph transformer 0.4–0.45,
+    EASE 0.05–0.1).
 - **Earlier results, not reportable** (test Recall@20, from the PR description, on the old expert
   runs that selected on all val users): the 3-expert sweep picked the grid-tuned fixed weighting,
   0.0866, against 0.0830 for uniform, and its per-user router stayed at the grid weights. EASE alone
   got 0.0794, above every graph expert.
-- **Read with `runs/moe`:** a tuned global weighting helps, and per-user routing hasn't so far.
-  `moe.train_router` has no global-weights method; #8 does.
+- **Read with `runs/moe`:** a tuned global weighting helps on its own (0.0839 against 0.0820), and
+  per-user routing helps once EASE is an expert. `moe.train_router` has neither; #8 has both.
 
 ## #4 review items: fixed (Derek, 2026-12-03)
 All of Sacha's review comments on #4 are addressed, each with a regression test (41 tests).
@@ -212,20 +233,17 @@ Minor, also fixed:
 
 ## Next steps
 1. **Merge #4** once Bryan has reviewed it; Sacha has approved.
-2. **#8: the `.gitignore` fix, then the rescore and sweep (Bryan).** The review fixes are in (see
-   "Score-matrix router (#8)"). What's left:
-   - Add `runs/moe_scores/*.npy` and `runs/moe_scores/*.npz` to `.gitignore`, before the sweep.
-   - Fetch the checkpoints (see "Final expert checkpoints") and run `runs/moe_score_sweep.sh` on
-     the cluster.
-   - Commit each run's `results.json` and `log.txt`, plus `runs/moe_scores/meta.json`, and update
-     the PR description, which still shows the old numbers.
-   - **Cross-check the two pipelines (Sacha):** #8's expert-alone and uniform test numbers should
-     match `runs/moe` (uniform 0.0820). A mismatch means they score or mask differently. If they
-     match, Sacha approves #8.
+2. **#8: approval, then merge after #4.** The review fixes, the `.gitignore` fix and the rescore
+   are in (see "Score-matrix router (#8)"). What's left:
+   - Update the PR description, which still shows the old numbers (Bryan).
+   - **Cross-check (Sacha):** the expert-alone and uniform test numbers match `runs/moe` (see the
+     section above). If Sacha agrees, Sacha approves #8.
 3. **Choose the reported method on `router_tune` only**, among each expert alone, the uniform
    average, the grid-tuned weighting, and the MoE from either pipeline, with and without EASE. Never
-   choose by test. So far (`runs/moe`) uniform beats the MoE on val. If nothing beats uniform, report
-   it as the headline and the MoE as a negative result with its weight analysis.
+   choose by test. So far, #8's MoE with EASE (+ popularity) is the val winner (selection val
+   0.1641, test 0.0979). `runs/moe`'s MoE loses to uniform, and #8's per-user router without EASE
+   stays at the grid weights; report both alongside it. A few router seeds would show whether the
+   tie between `ease_pop_list` and `ease_list` holds.
 4. **`moe.train_router` follow-ups**, only if the report uses its weights: run 2–3 `--seed`s,
    because the weights vary between runs, and save the `router_tune` evaluation and weights in its
    `results.json`, which today needs an ad hoc script. #8's grid initialisation already covers the

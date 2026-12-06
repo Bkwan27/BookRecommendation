@@ -1,0 +1,33 @@
+[     12s] loaded 3 expert score matrices, fingerprint 54afd23cf75a
+[     12s] val users with targets: 52,766 -> router_fit 31,662 / router_tune: grid 5,276, select 5,276 (half) (expert_select 10,552 unused)
+[     20s] [grid] 231 weight vectors (step 0.05); best [0.10000000149011612, 0.5, 0.4000000059604645] sel val R@20=0.1482 N@20=0.1167
+[     24s] router candidates: (31662, 130), positives/user 7.7
+[     29s] [global] ep 0 (grid init) | sel val R@20=0.1421 N@20=0.1124 *
+[     32s] [global] ep 1 hard=1.00 loss=4.0042 bpr=3.6858 graded=0.6367 | sel val R@20=0.1199 N@20=0.0895
+[     32s] [global] ep 2 hard=1.00 loss=3.9988 bpr=3.6793 graded=0.6391 | sel val R@20=0.1210 N@20=0.0905
+[     32s] [global] ep 3 hard=1.00 loss=4.0001 bpr=3.6803 graded=0.6395 | sel val R@20=0.1207 N@20=0.0902
+[     33s] [global] ep 4 hard=1.00 loss=4.0001 bpr=3.6801 graded=0.6399 | sel val R@20=0.1224 N@20=0.0917
+[     33s] [global] ep 5 hard=1.00 loss=3.9999 bpr=3.6806 graded=0.6385 | sel val R@20=0.1197 N@20=0.0894
+[     34s] [counts] ep 0 (grid init) | sel val R@20=0.1421 N@20=0.1124 *
+[     35s] [counts] ep 1 hard=1.00 loss=4.0448 bpr=3.7267 graded=0.6363 | sel val R@20=0.1262 N@20=0.0939
+[     35s] [counts] ep 2 hard=1.00 loss=4.0071 bpr=3.6897 graded=0.6348 | sel val R@20=0.1246 N@20=0.0945
+[     36s] [counts] ep 3 hard=1.00 loss=3.9953 bpr=3.6750 graded=0.6407 | sel val R@20=0.1238 N@20=0.0949
+[     37s] [counts] ep 4 hard=1.00 loss=3.9940 bpr=3.6733 graded=0.6413 | sel val R@20=0.1226 N@20=0.0938
+[     38s] [counts] ep 5 hard=1.00 loss=3.9930 bpr=3.6725 graded=0.6411 | sel val R@20=0.1217 N@20=0.0926
+[     38s] [full] ep 0 (grid init) | sel val R@20=0.1421 N@20=0.1124 *
+[     39s] [full] ep 1 hard=1.00 loss=4.0423 bpr=3.7246 graded=0.6354 | sel val R@20=0.1188 N@20=0.0880
+[     40s] [full] ep 2 hard=1.00 loss=4.0084 bpr=3.6931 graded=0.6306 | sel val R@20=0.1179 N@20=0.0883
+[     41s] [full] ep 3 hard=1.00 loss=3.9951 bpr=3.6773 graded=0.6356 | sel val R@20=0.1221 N@20=0.0931
+[     42s] [full] ep 4 hard=1.00 loss=3.9838 bpr=3.6625 graded=0.6425 | sel val R@20=0.1258 N@20=0.0968
+[     43s] [full] ep 5 hard=1.00 loss=3.9758 bpr=3.6532 graded=0.6452 | sel val R@20=0.1283 N@20=0.0996
+[     43s] global weights: lightgcn=0.100, pinsage=0.500, graph_transformer=0.400
+[     43s] TEST expert:lightgcn          R@20=0.0668 N@20=0.0490 | sel-val R@20=0.0945
+[     43s] TEST expert:pinsage           R@20=0.0640 N@20=0.0490 | sel-val R@20=0.1102
+[     44s] TEST expert:graph_transformer R@20=0.0640 N@20=0.0475 | sel-val R@20=0.0946
+[     44s] TEST uniform_avg              R@20=0.0820 N@20=0.0606 | sel-val R@20=0.1332
+[     45s] TEST router:grid              R@20=0.0839 N@20=0.0630 | sel-val R@20=0.1421
+[     45s] TEST router:global            R@20=0.0839 N@20=0.0630 | sel-val R@20=0.1421
+[     49s] TEST router:counts            R@20=0.0839 N@20=0.0630 | sel-val R@20=0.1421
+[     55s] TEST moe                      R@20=0.0839 N@20=0.0630 | sel-val R@20=0.1421
+[     55s] SELECTED by sel-val R@20: router:grid -> TEST R@20=0.0839 N@20=0.0630
+[     70s] wrote runs/moe_score_3exp_list/results.json
