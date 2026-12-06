@@ -186,6 +186,7 @@ A second router pipeline that works from **precomputed** expert scores. Every ex
 python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
     --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe_scores
 python -m moe.score_ease --processed-dir data/processed --out runs/moe_scores        # optional EASE expert
+python -m moe.score_rp3beta --processed-dir data/processed --out runs/moe_scores     # optional RP3beta expert
 python -m moe.train_score_router --processed-dir data/processed --scores runs/moe_scores \
     --experts lightgcn pinsage graph_transformer ease --init grid --loss listwise --out runs/moe_score_ease_list
 bash runs/moe_score_sweep.sh     # the whole chain on Slurm (slurm/expert.sbatch)
@@ -195,6 +196,7 @@ bash runs/moe_score_sweep.sh     # the whole chain on Slurm (slurm/expert.sbatch
 |---|---|
 | `moe/score_experts.py` | writes `<scores>/<expert>.npy` (float32, 2 GB each on the full data; gitignored) through the `moe/experts.py` adapters, plus the graph transformer's star predictions. `meta.json` records each run's fingerprint and `select_role` |
 | `moe/score_ease.py` | EASE (Steck 2019), a closed-form item–item model on train positives. Its λ and input variant are tuned on **`expert_select`** users |
+| `moe/score_rp3beta.py` | RP3beta (Paudel et al. 2017), a 3-step user→book→user→book random walk on the train graph with popularity down-weighted by `pop^β`. Its α, β, top-k pruning and input variant are tuned on **`expert_select`** users |
 | `moe/train_score_router.py` | routers and evaluation → `results.json`, `log.txt`, `routers.pt` |
 
 **How it differs from `moe.train_router`:**
@@ -202,7 +204,7 @@ bash runs/moe_score_sweep.sh     # the whole chain on Slurm (slurm/expert.sbatch
 - **Users.** It fits on `router_fit` users. Grid weights, epochs and the reported method (the best on val Recall@20) are all picked on `router_tune` users, split into halves as described below.
 - **Methods.** Besides each expert alone, the uniform average and the oracle, it reports a **grid-searched global weighting** (`router:grid`), a learned global weighting, a counts-only router and the full MoE. With `--init grid`, every router starts from the grid weights and learns a residual. Epoch 0 is a selection candidate, so a router can't end up worse on `router_tune` than the mix it started from. By default (`--grid-split half`), the grid search uses one fixed half of `router_tune` and epochs and the reported method are picked on the other half, so the grid mix gets no in-sample advantage. `--grid-split shared` uses all of `router_tune` for both.
 - **Loss.** BPR or listwise softmax over each user's candidates (val positives against random, hard and the user's 1–2★ books), plus a graded term, load balancing and expert dropout. It is **not** `common.losses.shared_objective` and has no rating term, because only the graph transformer has a star head.
-- **Optional experts.** It can add `ease` and a `pop` (train popularity) expert.
+- **Optional experts.** It can add `ease`, `rp3beta` and a `pop` (train popularity) expert.
 - **Router weights.** It reports them averaged over test **target** pairs, while `moe.evaluate` averages over each user's top-20 recommendations, so the two aren't directly comparable.
 
 ## Experts

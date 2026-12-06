@@ -60,7 +60,7 @@ def check_scores_meta(meta: dict, experts, data: dict) -> None:
         role = meta.get(e, {}).get("select_role")
         if role != "expert_select":
             raise ValueError(f"scores for {e!r} come from a run selected on {role!r} val users, not "
-                             "'expert_select'; rescore with moe.score_experts / moe.score_ease")
+                             "'expert_select'; rescore with moe.score_experts / moe.score_ease / moe.score_rp3beta")
 
 
 # ----------------------------------------------------------------------------------------- features
