@@ -19,7 +19,7 @@ tracks where the work stands. Update the date and the sections below whenever th
   Without EASE, the per-user router doesn't move off the grid weights (0.0839). See "Score-matrix
   router (#8)".
 - **The PyG Colab notebook has everything** (`notebooks/book_recommendation_pyg.ipynb`, branch
-  `bkwan/colab-pyg`, local, not pushed yet): Derek's `derek/colab-pyg` (PyG experts, router, intent modes,
+  `bkwan/colab-pyg`, pushed 2026-12-06): Derek's `derek/colab-pyg` (PyG experts, router, intent modes,
   GNNExplainer) merged with #8, plus a new §9 that runs #8's score-matrix router over the PyG experts
   with EASE, RP3β and popularity, and an optional §13 that downloads `checkpoints-v1` and reproduces
   the reported `ease_pop_list` run. SMOKE run passes; not yet run on the full data on Colab.
@@ -36,7 +36,7 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
 | (none yet) | `derek/colab-pyg` | Derek | PyG Colab notebook, intent modes (`moe/intents.py`), blog figures; based on `bkwan/moe-score-router` at `65d5aef` | Pushed, no PR |
-| (none yet) | `bkwan/colab-pyg` | Bryan | `derek/colab-pyg` + #8 (incl. RP3β) merged; notebook §9 score-matrix router and §13 reproduction | Local only |
+| (none yet) | `bkwan/colab-pyg` | Bryan | `derek/colab-pyg` + #8 (incl. RP3β) merged; notebook §9 score-matrix router and §13 reproduction | Pushed, no PR; not yet run on full data (cluster GPU jobs failed with signal 53 on 2026-12-05/06) |
 | #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes, `.gitignore` fix and rescore results pushed (2026-12-04); waiting on Sacha's cross-check |
 
 **What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). Bryan merged
@@ -269,7 +269,7 @@ Minor, also fixed:
    - metrics by user-activity and book-popularity buckets;
    - router weights against those buckets, on val and on test;
    - RMSE and accuracy next to the constant baselines.
-7. **Colab notebook:** push `bkwan/colab-pyg` (its first cell clones that branch), run it on a Colab T4
+7. **Colab notebook:** run `bkwan/colab-pyg` on a Colab T4
    with the full data, and check §9's memory use (six 2 GB matrices on the GPU) and §13's reproduction
    of 0.0979. RP3β (`moe/score_rp3beta.py`, `runs/moe_score_rp3_sweep.sh`) hasn't run on the full data.
 8. **Optional:**
