@@ -1,6 +1,6 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-04.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-05.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
@@ -18,6 +18,11 @@ tracks where the work stands. Update the date and the sections below whenever th
   the 3-expert uniform average. Its expert-alone and uniform numbers match `runs/moe` exactly.
   Without EASE, the per-user router doesn't move off the grid weights (0.0839). See "Score-matrix
   router (#8)".
+- **The PyG Colab notebook has everything** (`notebooks/book_recommendation_pyg.ipynb`, branch
+  `bkwan/colab-pyg`, local, not pushed yet): Derek's `derek/colab-pyg` (PyG experts, router, intent modes,
+  GNNExplainer) merged with #8, plus a new §9 that runs #8's score-matrix router over the PyG experts
+  with EASE, RP3β and popularity, and an optional §13 that downloads `checkpoints-v1` and reproduces
+  the reported `ease_pop_list` run. SMOKE run passes; not yet run on the full data on Colab.
 - **Two open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
   into it, which also marked #5 and #6 as merged); Derek pushed the review fixes (`e5112d2`) and
   Sacha approved it. #8 is Bryan's, against `main`.
@@ -30,6 +35,8 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
+| (none yet) | `derek/colab-pyg` | Derek | PyG Colab notebook, intent modes (`moe/intents.py`), blog figures; based on `bkwan/moe-score-router` at `65d5aef` | Pushed, no PR |
+| (none yet) | `bkwan/colab-pyg` | Bryan | `derek/colab-pyg` + #8 (incl. RP3β) merged; notebook §9 score-matrix router and §13 reproduction | Local only |
 | #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes, `.gitignore` fix and rescore results pushed (2026-12-04); waiting on Sacha's cross-check |
 
 **What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). Bryan merged
@@ -53,7 +60,9 @@ older than the #7 merge would silently drop #5, #6 and #7 from #4.
   don't record anyone's absolute local paths.
 - **Commit** each run's `results.json` and `train.log`. Checkpoints (`*.pt`) are gitignored; share
   them as GitHub release assets, not commits (see "Final expert checkpoints").
-- **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`).
+- **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`, 45 on `bkwan/colab-pyg`).
+- **Check the notebook with** `SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`
+  (about 30 s on CPU) after changing `common/` or `moe/`.
 
 ## Final expert checkpoints
 
@@ -260,7 +269,10 @@ Minor, also fixed:
    - metrics by user-activity and book-popularity buckets;
    - router weights against those buckets, on val and on test;
    - RMSE and accuracy next to the constant baselines.
-7. **Optional:**
+7. **Colab notebook:** push `bkwan/colab-pyg` (its first cell clones that branch), run it on a Colab T4
+   with the full data, and check §9's memory use (six 2 GB matrices on the GPU) and §13's reproduction
+   of 0.0979. RP3β (`moe/score_rp3beta.py`, `runs/moe_score_rp3_sweep.sh`) hasn't run on the full data.
+8. **Optional:**
    - PinSAGE `--epochs 0` crash (Sacha, see "Other small open items");
    - a longer LightGCN run;
    - make PinSAGE's defaults reproduce the reported run.

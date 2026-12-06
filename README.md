@@ -388,13 +388,16 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 | 5 | LightGCN expert | `torch_geometric.nn.models.LightGCN` |
 | 6 | heterogeneous GraphSAGE with book content (PinSAGE-style) | `SAGEConv`, `to_hetero` |
 | 7 | graph transformer, attention with the star rating as an edge feature | `TransformerConv`, `HeteroConv` |
-| 8 | uniform average + MoE router (best overall Recall@20) | via `moe/` |
-| 9 | intent modes (balanced / familiar / discover) on top of the router | via `moe/intents.py` |
-| 10 | "why this book?" explanations of LightGCN recommendations | `torch_geometric.explain`, `GNNExplainer` |
+| 8 | uniform average + MoE router | via `moe/` |
+| 9 | score-matrix router over the PyG experts + EASE + RP3β + popularity (the pipeline with the best Recall@20) | via `moe/train_score_router.py`, `moe/score_ease.py`, `moe/score_rp3beta.py`; checks that EASE/RP3β's train matrix equals the `HeteroData` edges |
+| 10 | intent modes (balanced / familiar / discover) on top of the router | via `moe/intents.py` |
+| 11 | "why this book?" explanations of LightGCN recommendations | `torch_geometric.explain`, `GNNExplainer` |
+| 13 | optional (`REPRODUCE_REPORTED = True`): download the `checkpoints-v1` experts, check their SHA-256, rescore them and retrain the reported `ease_pop_list` router (test Recall@20 0.0979) | via `moe/score_experts.py` |
 
 - **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
 - **Selection:** checkpoints are chosen on `expert_select` users, and each run writes `runs/pyg_<expert>/results.json` with the fingerprint and `select_role`.
-- **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
+- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. With RP3β it holds six matrices on the GPU (about 12 GB of a T4's 15 GB); `USE_RP3BETA = False` gives the reported five-expert config. Its expert-alone test numbers are printed next to §5–7's as a cross-check.
+- **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute, with all outputs in a temporary directory instead of `runs/` (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
 - **Overrides:** `NB_OVERRIDES='{"epochs": 1, "max_steps_per_epoch": 10}'` shortens training for a real-data check.
 - **Two caveats:**
   - The PyG graph transformer is a two-tower model, unlike `graphtransformer/`, whose candidate book attends over the reader's library.
