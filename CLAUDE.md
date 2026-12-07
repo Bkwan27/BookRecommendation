@@ -1,6 +1,6 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-05.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-06.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
@@ -19,13 +19,13 @@ tracks where the work stands. Update the date and the sections below whenever th
   Without EASE, the per-user router doesn't move off the grid weights (0.0839). See "Score-matrix
   router (#8)".
 - **The PyG Colab notebook has everything** (`notebooks/book_recommendation_pyg.ipynb`, branch
-  `bkwan/colab-pyg`, pushed 2026-12-06): Derek's `derek/colab-pyg` (PyG experts, router, intent modes,
+  `bkwan/colab-pyg`, PR #11 into `derek/colab-pyg`): Derek's `derek/colab-pyg` (PyG experts, router, intent modes,
   GNNExplainer) merged with #8, plus a new §9 that runs #8's score-matrix router over the PyG experts
   with EASE, RP3β and popularity, and an optional §13 that downloads `checkpoints-v1` and reproduces
   the reported `ease_pop_list` run. SMOKE run passes; not yet run on the full data on Colab.
-- **Two open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
+- **Three open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
   into it, which also marked #5 and #6 as merged); Derek pushed the review fixes (`e5112d2`) and
-  Sacha approved it. #8 is Bryan's, against `main`.
+  Sacha approved it. #8 is Bryan's, against `main`. #11 (Bryan, 2026-12-06) is the notebook branch, against `derek/colab-pyg`.
 
 ## Branches and PRs
 
@@ -36,10 +36,10 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
 | (none yet) | `derek/colab-pyg` | Derek | PyG Colab notebook, intent modes (`moe/intents.py`), blog figures; based on `bkwan/moe-score-router` at `65d5aef` | Pushed, no PR |
-| (none yet) | `bkwan/colab-pyg` | Bryan | `derek/colab-pyg` + #8 (incl. RP3β) merged; notebook §9 score-matrix router and §13 reproduction | Pushed, no PR; not yet run on full data (cluster GPU jobs failed with signal 53 on 2026-12-05/06) |
+| #11 | `bkwan/colab-pyg` → `derek/colab-pyg` | Bryan | `derek/colab-pyg` (incl. blog figures `e0e741c`) + #8 (incl. RP3β) merged; notebook §9 score-matrix router and §13 reproduction | Open (2026-12-06); not yet run on full data (cluster GPU jobs failed with signal 53 on 2026-12-05/06) |
 | #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes, `.gitignore` fix and rescore results pushed (2026-12-04); waiting on Sacha's cross-check |
 
-**What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). Bryan merged
+**What's left to merge:** #4, then #8, then #11 (which contains both). `main` hasn't changed since #3 (2026-11-11). Bryan merged
 `derek/moe-shared` into #8 (`9a1c704`), so #8 contains all of #4, and merging #8 alone would also
 mark #4 as merged. Merging #4 first keeps #8's diff to Bryan's own work. The two merge cleanly.
 Start new work from `derek/moe-shared` until #4 merges, then from `main`.
