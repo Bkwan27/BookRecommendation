@@ -37,6 +37,7 @@ rows = [  # label, test R@20, val R@20 (router_tune) or None, colour
     ("MoE router", moe["test"]["methods"]["moe"]["recall@20"], moe_val["methods"]["moe"]["recall@20"], C["combo"]),
     ("Uniform average", moe["test"]["methods"]["uniform"]["recall@20"], moe_val["methods"]["uniform"]["recall@20"], C["combo"]),
     ("Tuned weights\n(balanced mode)", intents["test"]["balanced"]["recall_all"], intents["val_router_tune"]["balanced"]["recall_all"], C["combo"]),
+    ("Tuned weights +\ncontinuation bonus", intents["test"]["balanced_bonus"]["recall_all"], intents["val_router_tune"]["balanced_bonus"]["recall_all"], C["combo"]),
     ("EASE\n(4th expert)", ease["test"]["recall@20"], None, C["ease"]),
     ("Tuned weights, #8\n(+ EASE, popularity)", score8["test"]["router:grid"]["recall@20"], None, C["team"]),
     ("MoE, #8 (selected)\nteam's reported", score8["test"]["selected"]["recall@20"], None, C["team"]),
@@ -64,11 +65,13 @@ fig.savefig(OUT / "router_comparison.png", dpi=200)
 plt.close(fig)
 
 # ------------------------------------------------------------------ 2. intent modes
-modes = [("uniform", "Uniform"), ("balanced", "Balanced"), ("familiar", "Familiar\n\"more like my library\""),
-         ("discover", "Discover\n\"something new\"")]
+modes = [("uniform", "Plain\naverage"), ("balanced", "Tuned\nblend"),
+         ("balanced_bonus", "Tuned blend +\ncontinuation bonus"), ("familiar", "Familiar\nweights"),
+         ("continuation_first", "Rule: same author/\nseries first"), ("discover", "Discover\n(weights + filter)"),
+         ("uniform_filtered", "Plain average\n+ filter")]
 groups = [("recall_all", "all liked books", "#8C8C8C"), ("recall_cont", "continuation books\n(same author/series)", C["gt"]),
           ("recall_disc", "discovery books\n(new authors)", C["pinsage"])]
-fig, ax = plt.subplots(figsize=(9, 4.2))
+fig, ax = plt.subplots(figsize=(13, 4.6))
 w = 0.26
 for j, (key, lab, col) in enumerate(groups):
     vals = [intents["test"][m][key] for m, _ in modes]
@@ -76,7 +79,7 @@ for j, (key, lab, col) in enumerate(groups):
     ax.bar(pos, vals, w, color=col, edgecolor="#333333", linewidth=0.6, label=lab)
     for p, v in zip(pos, vals):
         ax.text(p, v + 0.003, f"{v:.3f}", ha="center", va="bottom", fontsize=7.5)
-ax.set_xticks(np.arange(len(modes)), [m[1] for m in modes])
+ax.set_xticks(np.arange(len(modes)), [m[1] for m in modes], fontsize=8.5)
 ax.set_ylabel("Test Recall@20 (on that kind of book)")
 ax.set_title("Intent modes: test Recall@20 on each kind of book", fontsize=10)
 ax.legend(frameon=False, fontsize=8.5, ncol=3, loc="upper left")
