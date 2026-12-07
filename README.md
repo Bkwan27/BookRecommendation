@@ -182,23 +182,33 @@ The experts' expensive scoring runs once per user batch. On CPU the graph transf
 
 An add-on to the router, not a replacement. `moe.train_router` answers "what's the best list overall?". `moe.intents` lets the user say what they want and routes to the experts that are good at it.
 
-**Why:** on val users, which expert wins depends on the *book*, not the user. The graph transformer wins on books that continue the user's library (same author or same series as a train book): it puts 32% of liked same-series books in the top 20, against 15–23% for the others. PinSAGE and LightGCN win on new-author books, where the graph transformer gets 2%. Per-user traits (activity, popularity of what they read, genre spread) don't predict the winner, which is why routers built on user statistics lose to the plain average.
+**Why:** which expert wins depends on the *book*, not the reader. On test (`expert:*` rows of `runs/intents/results.json`), the graph transformer puts 14.6% of liked **continuation** books (same author or series as the reader's history) in the top 20, against 7.2–8.6% for PinSAGE and LightGCN. On **discovery** books it gets 2.1%, against 5.4–5.7%. Per-reader traits (activity, popularity of what they read, genre spread) don't predict the winner. That's why our first router (`moe.train_router`), built mostly on reader statistics, loses to the plain average, while #8's score router, which adds EASE and starts from tuned weights, beats it (test 0.0979 vs. 0.0820).
 
 | Mode | User says | Selection objective (on `router_fit`) | Extra rule |
 |---|---|---|---|
 | `balanced` | no preference | Recall@20 on all liked held-out books | |
-| `balanced_split` | no preference | the same, with separate weights for continuation books and for the rest | |
+| `balanced_bonus` | no preference / "more like my library" | `balanced` weights + β for continuation books, β chosen for overall Recall@20 | |
+| `balanced_split` | no preference | separate weights for continuation books and for the rest | |
 | `familiar` | "more like my library" | Recall@20 on **continuation** books | |
 | `discover` | "something new" | Recall@20 on **discovery** books | continuation books are filtered out |
 | `uniform` | baseline | plain average | |
+| `uniform_filtered` | baseline for `discover` | plain average | continuation books are filtered out |
+| `continuation_first` | baseline for `familiar` | none (no learning): same author / series first by popularity, then the rest | |
+| `expert:<name>` | reference | each expert alone | |
 
-Each mode is a fixed weighting of the frozen experts. Weights come from a simplex grid (`--grid-step`, default 0.25), selected on `router_fit` users, checked on `router_tune` users, and test is evaluated once (invariants 11–13).
+Each mode is a fixed weighting of the frozen experts. Weights come from a simplex grid (`--grid-step`, default 0.25), selected on `router_fit` users, checked on `router_tune` users, and test is evaluated once (invariants 11–13). "Continuation" uses the reader's history: train books for val, train + val books for test and serving.
 
 Each mode is reported on its own target type, plus metrics that need no targets (so they aren't sparse):
 - `cont_share`: share of continuation books in the top 20;
 - `authors`: distinct authors in the top 20;
 - `novelty`: mean popularity percentile, where 0 = most popular;
 - `coverage`: share of the catalogue recommended to anyone.
+
+**Results** (test Recall@20 on all liked / continuation / discovery books, 3 experts):
+- **`balanced_bonus`** (β = 0.25) is the best overall, 0.0867 vs. 0.0820 for the plain average, and the best on continuation books (0.194).
+- **`familiar`'s tuned weights lose to the no-learning rule** on continuation books on test (0.154 vs. 0.171), even though they won on val. Use `balanced_bonus` for "more like my library".
+- **`discover`'s gain is the filter, not the weights:** `uniform_filtered` gets the same discovery recall (0.089 vs. 0.088). "Something new" = plain average + filter.
+- The no-learning `continuation_first` rule gets 0.055 overall, 38% above popularity (0.040) and 17–22% below each graph expert alone.
 
 `tradeoff_val.png` plots continuation recall against discovery recall as the weights slide from `familiar` to `discover`.
 
