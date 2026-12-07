@@ -20,8 +20,10 @@ intents, pop = load("runs/intents/results.json"), load("runs/popularity/results.
 for r in (moe, intents, pop):
     assert r["fingerprint"] == "54afd23cf75a", "results from a different split"
 
-C = {"base": "#B0B0B0", "lightgcn": "#4C72B0", "pinsage": "#55A868", "gt": "#C44E52",
-     "combo": "#DD8452", "oracle": "#FFFFFF"}
+# Same entity colours as make_score_router_charts.py (reference categorical palette, fixed order);
+# combinations in neutral greys, routers in violet.
+C = {"base": "#ee7fac", "lightgcn": "#257de0", "pinsage": "#f47230", "gt": "#00b894",
+     "uniform": "#bdbdbd", "grid": "#7a7a7a", "counts": "#a99af0", "moe": "#6a4ce2", "oracle": "#FFFFFF"}
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines.top": False,
                      "axes.spines.right": False})
 
@@ -31,10 +33,10 @@ rows = [  # label, test R@20, val R@20 (router_tune) or None, colour
     ("LightGCN", moe["test"]["methods"]["expert:lightgcn"]["recall@20"], moe_val["methods"]["expert:lightgcn"]["recall@20"], C["lightgcn"]),
     ("PinSAGE", moe["test"]["methods"]["expert:pinsage"]["recall@20"], moe_val["methods"]["expert:pinsage"]["recall@20"], C["pinsage"]),
     ("Graph transformer", moe["test"]["methods"]["expert:graph_transformer"]["recall@20"], moe_val["methods"]["expert:graph_transformer"]["recall@20"], C["gt"]),
-    ("Counts-only router", moe["test"]["methods"]["router_counts"]["recall@20"], moe_val["methods"]["router_counts"]["recall@20"], C["combo"]),
-    ("MoE router", moe["test"]["methods"]["moe"]["recall@20"], moe_val["methods"]["moe"]["recall@20"], C["combo"]),
-    ("Uniform average", moe["test"]["methods"]["uniform"]["recall@20"], moe_val["methods"]["uniform"]["recall@20"], C["combo"]),
-    ("Tuned weights\n(balanced mode)", intents["test"]["balanced"]["recall_all"], intents["val_router_tune"]["balanced"]["recall_all"], C["combo"]),
+    ("Counts-only router", moe["test"]["methods"]["router_counts"]["recall@20"], moe_val["methods"]["router_counts"]["recall@20"], C["counts"]),
+    ("MoE router", moe["test"]["methods"]["moe"]["recall@20"], moe_val["methods"]["moe"]["recall@20"], C["moe"]),
+    ("Uniform average", moe["test"]["methods"]["uniform"]["recall@20"], moe_val["methods"]["uniform"]["recall@20"], C["uniform"]),
+    ("Tuned weights\n(balanced mode)", intents["test"]["balanced"]["recall_all"], intents["val_router_tune"]["balanced"]["recall_all"], C["grid"]),
 ]
 oracle = moe["test"]["oracle_best_expert_per_user"]["recall@20"]
 fig, ax = plt.subplots(figsize=(9, 4.2))
@@ -47,8 +49,8 @@ for i, (lab, t, v, col) in enumerate(rows):
 ax.bar(len(rows), oracle, color=C["oracle"], edgecolor="#333333", hatch="//", linewidth=0.6)
 ax.text(len(rows), oracle + 0.002, f"{oracle:.3f}", ha="center", va="bottom", fontsize=8.5)
 best_single = max(r[1] for r in rows[1:4])
-ax.axhline(best_single, color="#4C72B0", lw=0.8, ls="--")
-ax.text(len(rows) + 0.45, best_single, "best single\nexpert", fontsize=8, va="center", color="#4C72B0")
+ax.axhline(best_single, color="#666666", lw=0.8, ls="--")
+ax.text(len(rows) + 0.45, best_single, "best single\nexpert", fontsize=8, va="center", color="#666666")
 ax.set_xticks(x, [r[0] for r in rows] + ["Oracle\n(upper bound)"], rotation=30, ha="right")
 ax.set_ylabel("Recall@20")
 ax.set_title("Combining graph experts (bars: test, all 52,963 readers; — : val, router_tune readers)", fontsize=10)
