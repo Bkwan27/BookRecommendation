@@ -26,6 +26,14 @@ def test_continuation_mask_and_target_split(processed_dir):
     rows = data["val"][users]
     c, d = Continuation.split_targets(rows, cont.mask(users))
     assert (c + d - rows).nnz == 0 and c.multiply(d).nnz == 0           # an exact partition
+    # at test time the history includes the val books: the mask can only grow, and covers val authors
+    tv = Continuation(data, feats, include_val=True).mask(users).numpy()
+    assert (tv >= m).all()
+    vr = data["val_rows"]
+    for j, uu in enumerate(users):
+        for b in vr["item"][vr["user"] == uu]:
+            if feats["author"][b] > 0:
+                assert tv[j, b]
 
 
 def test_weight_grid():
@@ -47,16 +55,23 @@ def test_modes_behave_and_are_chosen_on_router_fit(processed_dir, runs, tmp_path
     scorer = mi.IntentScorer(experts, data, feats, batch_users=8)
     grid = mi.weight_grid(3, 0.5)
     fit = scorer.grid_pass(roles["router_fit"], "val", grid, pair_grid=True, log=lambda *_: None)
-    modes = mi.select_modes(fit, grid)
-    assert set(modes) == {"balanced", "familiar", "discover", "balanced_split", "uniform"}
+    w_bal = grid[mi.choose(fit["all"])]
+    bonus = scorer.bonus_pass(roles["router_fit"], "val", w_bal, mi.BETAS)
+    modes = mi.select_modes(fit, grid, expert_names=[e.name for e in experts], bonus_fit=(mi.BETAS, bonus))
+    assert set(modes) == {"balanced", "familiar", "discover", "balanced_split", "uniform", "uniform_filtered",
+                          "continuation_first", "balanced_bonus", "expert:lightgcn", "expert:pinsage",
+                          "expert:graph_transformer"}
+    assert modes["balanced_bonus"]["bonus"] in mi.BETAS and modes["balanced_bonus"]["weights"] == w_bal
     res = scorer.evaluate_modes(roles["router_tune"], "val", modes, mi.popularity_percentile(data))
     assert res["discover"]["cont_share"] == 0.0                         # never recommends continuation books
+    assert res["uniform_filtered"]["cont_share"] == 0.0                 # the filter-only baseline
+    assert res["continuation_first"]["cont_share"] >= max(res[m]["cont_share"] for m in res)
     assert res["familiar"]["cont_share"] >= res["discover"]["cont_share"]
     for r in res.values():
         assert 0 <= r["recall_all"] <= 1 and 0 < r["coverage"] <= 1
     rec = mi.IntentRecommender(experts, data, feats, modes)
     top = rec.recommend(roles["router_tune"][:3], "discover", k=5)
-    cmask = scorer.cont.mask(roles["router_tune"][:3]).numpy()
+    cmask = scorer.cont["test"].mask(roles["router_tune"][:3]).numpy()      # serving history = train + val
     assert top.shape == (3, 5)
     assert not np.take_along_axis(cmask, np.maximum(top, 0), 1)[top >= 0].any()   # -1 = no eligible book
 

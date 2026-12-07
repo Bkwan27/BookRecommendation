@@ -25,7 +25,7 @@ import torch
 from common.losses import LossConfig, shared_objective
 from common.metrics import users_with_targets
 from common.negatives import corated_neighbors
-from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
+from common.process import load_item_features, load_processed
 from common.val_split import load_val_roles
 from .candidates import RouterData, build_router_data, expert_z_all
 from .evaluate import evaluate_methods

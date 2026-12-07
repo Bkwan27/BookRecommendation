@@ -29,7 +29,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from common.metrics import ranking_metrics  # the shared eval module; adjust the name if yours differs
-from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
+from common.process import load_item_features, load_processed
 from common.val_split import load_val_roles
 
 CATEGORICAL = ("author", "series", "language", "year_bucket")
@@ -39,7 +39,7 @@ SELECT_ROLES = ("expert_select", "all")  # router_fit / router_tune belong to th
 
 @dataclass
 class Config:
-    data: str = str(DEFAULT_PROCESSED)
+    data: str = "data/processed"      # relative, so results.json never records a local absolute path
     out: str = str(Path(__file__).resolve().parent.parent / "runs" / "pinsage")
     num_walks: int = 200       # random walks started from each book
     walk_hops: int = 3         # max book -> reader -> book hops per walk
