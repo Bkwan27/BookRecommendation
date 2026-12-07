@@ -329,7 +329,7 @@ def plot_tradeoff(curve, modes_val, path):
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
-    a("--lightgcn"); a("--pinsage"); a("--graph-transformer")
+    a("--lightgcn"); a("--pinsage"); a("--graph-transformer"); a("--ease")
     a("--processed-dir", default="data/processed")
     a("--grid-step", type=float, default=0.25)
     a("--no-split", action="store_true", help="skip the two-group balanced_split search (K^2 weightings)")
@@ -346,7 +346,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     runs = {k: v for k, v in (("lightgcn", args.lightgcn), ("pinsage", args.pinsage),
-                              ("graph_transformer", args.graph_transformer)) if v}
+                              ("graph_transformer", args.graph_transformer), ("ease", args.ease)) if v}
     if len(runs) < 2:
         raise SystemExit("intent routing needs at least two experts")
     rng = np.random.default_rng(args.seed)

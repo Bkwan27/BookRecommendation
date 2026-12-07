@@ -81,7 +81,7 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
     a("--lightgcn", help="LightGCN run dir"); a("--pinsage", help="PinSAGE run dir")
-    a("--graph-transformer", help="graph-transformer run dir")
+    a("--graph-transformer", help="graph-transformer run dir"); a("--ease", help="EASE run dir (moe.ease)")
     a("--processed-dir", default="data/processed")
     a("--n-random", type=int, default=64); a("--n-hard", type=int, default=32)
     a("--hard-rank", type=int, nargs=2, default=[10, 100])
@@ -103,7 +103,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     runs = {k: v for k, v in (("lightgcn", args.lightgcn), ("pinsage", args.pinsage),
-                              ("graph_transformer", args.graph_transformer)) if v}
+                              ("graph_transformer", args.graph_transformer), ("ease", args.ease)) if v}
     if not runs:
         raise SystemExit("pass at least one expert run dir (--lightgcn / --pinsage / --graph-transformer)")
     torch.manual_seed(args.seed)
