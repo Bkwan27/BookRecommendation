@@ -399,16 +399,19 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 | 6 | heterogeneous GraphSAGE with book content (PinSAGE-style) | `SAGEConv`, `to_hetero` |
 | 7 | graph transformer, attention with the star rating as an edge feature | `TransformerConv`, `HeteroConv` |
 | 8 | EASE as a fourth expert, uniform average, tuned blend, MoE router; pointer to #8's reported method | via `moe/` |
-| 9 | score-matrix router over the PyG experts + EASE + RP3β + popularity (the pipeline with the best Recall@20) | via `moe/train_score_router.py`, `moe/score_ease.py`, `moe/score_rp3beta.py`; checks that EASE/RP3β's train matrix equals the `HeteroData` edges |
+| 9 | score-matrix router (#8's reported method) over the PyG experts + EASE + popularity, optionally RP3β | via `moe/train_score_router.py`, `moe/score_ease.py`, `moe/score_rp3beta.py`; checks that EASE/RP3β's train matrix equals the `HeteroData` edges |
 | 10 | intent modes (balanced / familiar / discover) next to their baselines (uniform + filter, continuation first, tuned blend + bonus) | via `moe/intents.py` |
 | 11 | "why this book?": LightGCN's own top pick explained on the full graph | `torch_geometric.explain`, `GNNExplainer` |
-| 13 | optional (`REPRODUCE_REPORTED = True`): download the `checkpoints-v1` experts, check their SHA-256, rescore them and retrain the reported `ease_pop_list` router (test Recall@20 0.0979) | via `moe/score_experts.py` |
+| 12 | summary table of every method's test metrics, with the popularity and constant-rating baselines | |
+| 13 | optional (`REPRODUCE_REPORTED = True`): the blog post's headline with the repository's experts. Download the `checkpoints-v1` experts and check their SHA-256 (or, with `RETRAIN_REPOSITORY_EXPERTS = True`, retrain them with the reported runs' arguments), rescore them and retrain the reported `ease_pop_list` router (test Recall@20 0.0979). A second optional cell regenerates the blog figures. | via `moe/score_experts.py` |
+| 14 | zip the run outputs (not the 2 GB score matrices) and download them before the Colab session ends | |
 
 - **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
 - **Selection:** checkpoints are chosen on `expert_select` users, and each run writes `runs/pyg_<expert>/results.json` with the fingerprint and `select_role`.
-- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. With RP3β it holds six matrices on the GPU (about 12 GB of a T4's 15 GB); `USE_RP3BETA = False` gives the reported five-expert config. Its expert-alone test numbers are printed next to §5–7's as a cross-check.
+- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. It holds every expert's matrix on the GPU (popularity is a single row): about 8.5 GB for the default five-expert config, the reported one, and 10.7 GB with `USE_RP3BETA = True` (RP3β hasn't run on the full data). Its expert-alone test numbers are printed next to §5–7's as a cross-check.
 - **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute, with all outputs in a temporary directory instead of `runs/` (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
 - **Overrides:** `NB_OVERRIDES='{"epochs": 1, "max_steps_per_epoch": 10}'` shortens training for a real-data check.
+- **GPU check:** on Colab the setup cell stops if the runtime has no GPU, and each training section prints its peak GPU memory (`gpu_mem`). Run SMOKE on a GPU as well as on a CPU: some device bugs only show on a GPU.
 - **Graph transformer memory:** full-graph attention over all 4.77M train ratings needs ~29 GB, more than a T4. The notebook passes messages over each reader's 30 most recent ratings and keeps half of those edges per training step (DropEdge). `LinkNeighborLoader` would need the compiled `pyg-lib` / `torch-sparse` extensions.
 - **Caveats:**
   - The PyG graph transformer is a two-tower model, unlike `graphtransformer/`, whose candidate book attends over the reader's library.

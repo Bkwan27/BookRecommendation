@@ -17,3 +17,6 @@ runs/moe_scores/*.npz
 runs/moe_scores_colab/*.npy
 runs/moe_scores_colab/*.npz
 runs/pyg_scores/*.npy
+
+# results archive written by the notebook (section 14)
+colab_results.zip
