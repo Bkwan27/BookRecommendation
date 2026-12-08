@@ -45,7 +45,7 @@ python -m graphtransformer.train_graph_transformer --device cuda --out runs/gt_f
 | `graphtransformer/` | Derek | graph-transformer expert |
 | `tests/` | shared | pipeline invariants, graph-transformer tests, cross-expert integration tests |
 | `runs/` | shared | `results.json` per run (each records the split `fingerprint`) |
-| `moe/` | shared | expert adapters, router, router training + evaluation |
+| `moe/` | shared | expert adapters, router, router training + evaluation; score-matrix router + EASE (Bryan) |
 
 ## Shared data pipeline (`common/`)
 
@@ -177,6 +177,33 @@ python -m moe.train_router --lightgcn runs/<lightgcn run> --pinsage runs/pinsage
 | `moe/train_router.py` | end to end → `runs/moe/results.json`, `moe.pt`, `router_counts.pt` |
 
 The experts' expensive scoring runs once per user batch. On CPU the graph transformer dominates, so run this on a GPU (`--device cuda`).
+
+### Score-matrix router (`moe/train_score_router.py`, Bryan)
+
+A second router pipeline that works from **precomputed** expert scores. Every expert scores from train history only, so a single `[users × books]` matrix per expert serves val and test. Each router epoch is then a lookup, which makes sweeps cheap (a few minutes per config on one GPU) and makes it easy to add experts that aren't graph models.
+
+```bash
+python -m moe.score_experts --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
+    --graph-transformer runs/gt_d64_L2 --processed-dir data/processed --out runs/moe_scores
+python -m moe.score_ease --processed-dir data/processed --out runs/moe_scores        # optional EASE expert
+python -m moe.train_score_router --processed-dir data/processed --scores runs/moe_scores \
+    --experts lightgcn pinsage graph_transformer ease --init grid --loss listwise --out runs/moe_score_ease_list
+bash runs/moe_score_sweep.sh     # the whole chain on Slurm (slurm/expert.sbatch)
+```
+
+| Module | What |
+|---|---|
+| `moe/score_experts.py` | writes `<scores>/<expert>.npy` (float32, 2 GB each on the full data; gitignored) through the `moe/experts.py` adapters, plus the graph transformer's star predictions. `meta.json` records each run's fingerprint and `select_role` |
+| `moe/score_ease.py` | EASE (Steck 2019), a closed-form item–item model on train positives. Its λ and input variant are tuned on **`expert_select`** users |
+| `moe/train_score_router.py` | routers and evaluation → `results.json`, `log.txt`, `routers.pt` |
+
+**How it differs from `moe.train_router`:**
+- **Selection checks.** It refuses score matrices from another split, or from an expert whose `meta.json` entry doesn't say `select_role == "expert_select"`.
+- **Users.** It fits on `router_fit` users. Grid weights, epochs and the reported method (the best on val Recall@20) are all picked on `router_tune` users, split into halves as described below.
+- **Methods.** Besides each expert alone, the uniform average and the oracle, it reports a **grid-searched global weighting** (`router:grid`), a learned global weighting, a counts-only router and the full MoE. With `--init grid`, every router starts from the grid weights and learns a residual. Epoch 0 is a selection candidate, so a router can't end up worse on `router_tune` than the mix it started from. By default (`--grid-split half`), the grid search uses one fixed half of `router_tune` and epochs and the reported method are picked on the other half, so the grid mix gets no in-sample advantage. `--grid-split shared` uses all of `router_tune` for both.
+- **Loss.** BPR or listwise softmax over each user's candidates (val positives against random, hard and the user's 1–2★ books), plus a graded term, load balancing and expert dropout. It is **not** `common.losses.shared_objective` and has no rating term, because only the graph transformer has a star head.
+- **Optional experts.** It can add `ease` and a `pop` (train popularity) expert.
+- **Router weights.** It reports them averaged over test **target** pairs, while `moe.evaluate` averages over each user's top-20 recommendations, so the two aren't directly comparable.
 
 ## Experts
 
