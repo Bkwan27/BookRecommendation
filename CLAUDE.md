@@ -43,14 +43,14 @@ against it.
 - **The Colab and the blog post are the graded deliverables.** The repository is how we get there.
   Until 12-10, work that can't reach the notebook or the blog doesn't count toward the grade.
 - **Everything the blog reports must be reproducible from the Colab.**
-- **Open decision: which numbers does the blog report?** Every result in this file comes from the
-  repository's experts (`lightgcn/`, `pinsage/`, `graphtransformer/`), including the headline
-  0.0979. The notebook trains PyG re-implementations instead, whose numbers will differ and don't
-  exist yet. §13 reproduces 0.0979 from the released checkpoints, but it rescores them and doesn't
-  retrain the experts. The two options:
-  - the blog reports the notebook's own PyG run, with the repository run as a cross-check; or
-  - the blog reports the repository run, and the notebook adds the commands that train the three
-    repository experts.
+- **Decided (2026-12-08): the blog's headline numbers come from the repository run.** Every result
+  in this file comes from the repository's experts (`lightgcn/`, `pinsage/`, `graphtransformer/`),
+  including the headline 0.0979.
+  - The notebook's §13 reproduces it, from the released checkpoints or by retraining the experts
+    with the reported runs' arguments.
+  - The notebook's own PyG run is a second table if it finishes in time.
+  - The professor confirmed that either a Colab or a repository counts as the code submission, so
+    the repository is the fallback.
 - **What we have for "comprehensive analyses":**
   - comparisons between architectures: three GNN experts, EASE and popularity;
   - ablations: plain average vs. tuned weights vs. per-user router, with and without EASE;
@@ -60,9 +60,12 @@ against it.
   - GNNExplainer explanations.
 
 ## Summary
-- **Two days to the deadline.** The PyG Colab notebook is complete on `bkwan/colab-pyg` but has
-  never run on the full data. There is no blog draft in the repository. Nothing has been merged into
-  `main` since 2026-11-11.
+- **Two days to the deadline.** The PyG Colab notebook is complete on `bkwan/colab-pyg` and passes
+  SMOKE on a GPU, but has never run on the full data. There is no blog draft in the repository. #4
+  and #8 were merged into `main` on 2026-12-08.
+- **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
+  Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
+  PRs. Ask Bryan or Derek only for something urgent.
 - **Headline (repository experts):** #8's MoE over the three experts + EASE + popularity is the val
   winner: test Recall@20 0.0979, against 0.0820 for the plain average of the three experts and
   0.0668 for the best single expert (LightGCN). See "Score-matrix router (#8)".
@@ -74,24 +77,27 @@ against it.
 - **All three experts have final checkpoints** on the shared split (fingerprint `54afd23cf75a`),
   each selected on `expert_select` val users only. On test they are within 0.003 Recall@20 of each
   other (0.064–0.067), well above popularity (0.040). EASE alone gets 0.0794, above all three.
-- **Six open PRs, stacked:** #4 → #8 → #9 → #10 → #11/#12. See "Branches and PRs".
+- **Open PRs:** #9, #10, #11 and #12 (#4 and #8 are merged). See "Branches and PRs".
 
 ## Branches and PRs
 
 | PR | Branch → base | Author | What | State (2026-12-08) |
 |---|---|---|---|---|
-| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (val roles, shared loss and negatives, router, one-pass evaluation) and all the expert work (#5–#7) | Approved by Sacha; mergeable |
-| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE, rescore on the final checkpoints; contains #4 | Approved by Sacha (2026-12-06); mergeable. Its description still shows the old numbers |
+| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (val roles, shared loss and negatives, router, one-pass evaluation) and all the expert work (#5–#7) | Merged 2026-12-08 (`d1c973d`) |
+| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE, rescore on the final checkpoints; contains #4 | Merged 2026-12-08. Its description still shows the old numbers |
 | #9 | `derek/intent-modes` → `derek/moe-shared` | Derek | Intent modes (`moe/intents.py`, `runs/intents`) | Sacha re-reviewed 2026-12-08: docs-only fixes, then approve (see "Open review points") |
 | #10 | `derek/colab-pyg` → `derek/intent-modes` | Derek | PyG Colab notebook (§1–§11), EASE expert (`moe/ease.py`, `runs/ease`), blog figures | Sacha re-reviewed 2026-12-08: re-run `runs/ease`, docs and figure fixes, then approve |
 | #11 | `bkwan/colab-pyg` → `derek/colab-pyg` | Bryan | #10 and #8 merged (`9a25d5d`, 2026-12-08), plus notebook §9 (score router over the PyG experts) and §13 (reproduce 0.0979), RP3β | Open; Sacha checked the merge (see "PyG Colab notebook") |
 | #12 | `bkwan/colab-pyg` → `main` | Bryan | The same branch as #11, against `main` | Duplicate of #11: close one |
 | #5–#7 | into `derek/moe-shared` | Derek, Sacha | LightGCN and PinSAGE selection, final expert runs | Merged 2026-12-03 |
 
-**Merge order: #4, #8, #9, #10, then #11 or #12.** Each PR contains the ones before it, so merging
-in this order keeps each diff to its own work. #9 and #10 are based on the branches before them:
-once #4 merges, retarget #9 to `main`, and #10 once #9 merges. GitHub does this automatically if the
-merged branch is deleted. #12 already targets `main`.
+**Merge plan: merge #12, then close #9, #10 and #11 as merged through it.** #4 and #8 are in
+`main`. Merging #9 on its own would now conflict with #8 in the README, while #12
+(`bkwan/colab-pyg`, which contains #9 and #10) already has Bryan's resolution and merges cleanly.
+Put the remaining review fixes on `bkwan/colab-pyg` first.
+- **Stacked PRs** (#9, #10, #11) can only be merged through GitHub's asynchronous merge API:
+  `gh api -X PUT repos/Bkwan27/BookRecommendation/pulls/<n>/merge-async -f merge_method=merge -f
+  merge_action=direct_merge`, then poll `.../merge-async/<uuid>`. `gh pr merge` refuses them.
 
 **After the merges:**
 - Switch `BRANCH` in the notebook's setup cell back to `"main"`.
@@ -124,7 +130,10 @@ silently drops the merges since.
   on `bkwan/colab-pyg`. One of them, the real-data split test, is skipped without `data/processed`.
 - **Check the notebook with**
   `SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`
-  (about 30 s on CPU) after changing `common/` or `moe/`.
+  (about 30 s) after changing it, `common/` or `moe/`. Run it on a GPU as well as on a CPU: the §6
+  device bug only showed on a GPU. PyG isn't installed in Sacha's Python, so use a separate
+  environment with `torch_geometric==2.8.1`, `nbconvert` and `ipykernel`, created with
+  `--system-site-packages` so it reuses the installed CUDA torch.
 
 ## Final expert checkpoints
 
@@ -310,9 +319,30 @@ and `moe/`.
 | 12 | Summary table | |
 | 13 | Optional: reproduce 0.0979 from `checkpoints-v1` (rescore + router) | |
 
-- **Status:** the SMOKE run passes, but the notebook has **never run on the full data**. The
-  cluster's GPU jobs failed with signal 53 (2026-12-05/06), and nobody has run it on Colab yet, so
-  there are no PyG numbers.
+- **Status:** the SMOKE run passes on CPU and on a GPU, but the notebook has **never run on the
+  full data**. The cluster's GPU jobs failed with signal 53 (2026-12-05/06), and nobody has run it on
+  Colab yet, so there are no PyG numbers.
+- **Pre-run review fixes (Sacha, 2026-12-08):**
+  - **§6 device bug:** GraphSAGE's lazy-initialization pass ran a CPU model on the GPU graph that §5
+    left behind. The CPU-only SMOKE runs couldn't show it; on Colab it would have crashed after
+    LightGCN.
+  - **§14 saves the results:** it zips the run outputs (no score matrices) and downloads them, since
+    a Colab VM's files are lost on disconnect.
+  - **§13 can retrain the repository experts** (`RETRAIN_REPOSITORY_EXPERTS`) with the reported
+    runs' arguments, so the notebook holds all the code behind the blog's headline. Its expected
+    uniform is now 0.0803, the five-input average it prints. A second §13 cell regenerates
+    `figures/`.
+  - **RP3β is off by default** (`USE_RP3BETA = False`): §9 now runs the reported config, saving
+    ~2 GB and a 96-configuration sweep that has never run on the full data.
+  - **Smaller additions:**
+    - a GPU guard on Colab;
+    - peak GPU memory printed per section (`gpu_mem`);
+    - a header comment on every code cell, and docstrings on the expert classes;
+    - a constant-rating RMSE/accuracy row in §12;
+    - "which numbers are which" in the overview, and 0.0803 vs. 0.0820 labelled in §8.
+- **Local GPU:** the GTX 1660 Ti (6 GB) can't run the full notebook. §9 alone needs ~8.5 GB of
+  score matrices on the GPU, and RAM is too tight to keep them on the CPU. Use a T4 or the GCP
+  credits. The repository trainers do run locally.
 - **Link for now:**
   <https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/bkwan/colab-pyg/notebooks/book_recommendation_pyg.ipynb>.
   The notebook sets `BRANCH = "bkwan/colab-pyg"`. Switch it to `"main"` after the merges; the
@@ -321,9 +351,10 @@ and `moe/`.
   - Graph transformer: message passing over each reader's 30 most recent ratings (1.6M of 4.77M
     edges), plus DropEdge (keep 0.5) in training. About 5 GB for backward, down from about 29 GB
     on the full graph.
-  - §9: five full score matrices on the GPU (popularity is a single row), about 10.7 GB. On top of
-    that, about 2 GB is still held from §5–8. With `USE_RP3BETA = False` it drops to about 8.5 GB.
-    The matrices stream from disk, so Colab's RAM isn't the limit.
+  - §9: by default four full score matrices on the GPU (popularity is a single row), about
+    8.5 GB; 10.7 GB with `USE_RP3BETA = True`. On top of that, about 2 GB is still held from §5–8,
+    plus about 1.2 GB for the grid search's standardized scores. The matrices stream from disk, so
+    Colab's RAM isn't the limit.
   - §11: GNNExplainer over all 6.6M directed edges hasn't been measured.
 - **Runtime:** estimated at 1–2 h, plus about 1 h for §13. Not measured.
 - **Sacha checked Bryan's merge** (2026-12-08):
@@ -351,8 +382,8 @@ and `moe/`.
   - `router_comparison.png`'s "best single expert" line should read "best single GNN expert" (EASE
     is above it).
   - `habit_vs_change.png`'s caption should say its two readers are picked extremes.
-- These also apply to `bkwan/colab-pyg`. Once Derek fixes them, Bryan merges `derek/colab-pyg`
-  again.
+- These also apply to `bkwan/colab-pyg`. Sacha fixes them there, then merges #12 (see "Branches and
+  PRs").
 - **#8:** update the PR description, which still shows the old numbers and "pending" rows.
 
 ## Blog figures (`figures/`)
@@ -372,18 +403,22 @@ they need regenerating from the notebook's outputs.
   `epochs >= 1`.)
 
 ## Next steps (deadline 2026-12-10, 11:59pm PT; in priority order)
-1. **Run the Colab on a T4 with the full data (critical path).** Whoever has Colab or the course's
-   GCP credits:
+1. **Run the Colab on a T4 with the full data (critical path, Sacha).**
    - Open the link above, choose Runtime → T4 GPU, then Run all.
-   - Record each section's numbers, its GPU memory and its time.
-   - If §9 runs out of memory, set `USE_RP3BETA = False`.
-   - If time allows, also run §13 (`REPRODUCE_REPORTED = True`) to check it reproduces 0.0979.
-   - Commit the `runs/pyg_*` results.
-2. **Decide which numbers the blog reports** (see "Course requirements"): the notebook's PyG run or
-   the repository run. The Colab has to reproduce whichever it is.
-3. **Close the reviews and merge.** Derek makes the #9 doc fixes and the #10 EASE re-run and doc
-   fixes. Then merge in order (see "Branches and PRs"), switch `BRANCH` to `"main"`, check the Colab
-   link from `main`, and close #11 or #12.
+   - If a cell fails, don't restart: fix it and continue from that cell, since the trained experts
+     stay in memory.
+   - Note each section's numbers, its `[gpu]` peak and its time.
+   - Run §14 to download the results, and save the executed notebook (File → Download .ipynb).
+     Commit both.
+   - If time allows, run §13 (`REPRODUCE_REPORTED = True`), in a second session if one is
+     available, to check it reproduces 0.0979.
+2. **Which numbers the blog reports:** the repository run (the headline, ready now), with the
+   notebook's PyG run as a second table if it finishes by Wed 2026-12-09, 8pm PT. §13 is the
+   Colab's reproduction of the headline. If the Colab doesn't run end to end by then, the blog links
+   the repository only.
+3. **Close the reviews and merge (Sacha).** On `bkwan/colab-pyg`: the #9 doc fixes, and the #10
+   EASE re-run and doc and figure fixes. Then merge #12, close #9, #10 and #11, switch `BRANCH` to
+   `"main"`, and check the Colab link from `main`.
 4. **Write the blog post (50 points).**
    - One person owns the Medium draft; the others can write in a shared Google Doc first (handout
      §4.3).
