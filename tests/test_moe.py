@@ -148,9 +148,14 @@ def test_train_router_end_to_end(processed_dir, runs, tmp_path, monkeypatch):
     main(["--lightgcn", str(paths["lightgcn"]), "--pinsage", str(paths["pinsage"]),
           "--graph-transformer", str(paths["graph_transformer"]), "--processed-dir", str(processed_dir),
           "--epochs", "2", "--n-random", "8", "--n-hard", "4", "--hard-rank", "2", "10",
-          "--batch-users", "16", "--eval-batch", "16", "--out", str(out)])
+          "--batch-users", "16", "--eval-batch", "16", "--out", str(out), "--eval-tune-all"])
     res = json.loads((out / "results.json").read_text())
     assert res["fingerprint"] == data["fingerprint"]
+    # --eval-tune-all: every method on all router_tune users with val targets (analysis file)
+    val = json.loads((out / "val_router_tune.json").read_text())
+    tune = vs.load_val_roles(data)["router_tune"]
+    assert val["split"] == "val" and val["n_users"] == int((np.diff(data["val"].indptr)[tune] > 0).sum())
+    assert set(val["methods"]) == set(res["test"]["methods"]) and "gates" in val
     methods = res["test"]["methods"]
     assert set(methods) == {"expert:lightgcn", "expert:pinsage", "expert:graph_transformer", "uniform",
                             "moe", "router_counts"}

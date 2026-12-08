@@ -182,7 +182,7 @@ The experts' expensive scoring runs once per user batch. On CPU the graph transf
 
 An add-on to the router, not a replacement. `moe.train_router` answers "what's the best list overall?". `moe.intents` lets the user say what they want and routes to the experts that are good at it.
 
-**Why:** which expert wins depends on the *book*, not the reader. On test (`expert:*` rows of `runs/intents/results.json`), the graph transformer puts 14.6% of liked **continuation** books (same author or series as the reader's history) in the top 20, against 7.2–8.6% for PinSAGE and LightGCN. On **discovery** books it gets 2.1%, against 5.4–5.7%. Per-reader traits (activity, popularity of what they read, genre spread) don't predict the winner. That's why our first router (`moe.train_router`), built mostly on reader statistics, loses to the plain average, while #8's score router, which adds EASE and starts from tuned weights, beats it (test 0.0979 vs. 0.0820).
+**Why:** which expert wins depends on the *book*, not the reader. On test (`expert:*` rows of `runs/intents/results.json`), the graph transformer puts 14.6% of liked **continuation** books (same author or series as the reader's history) in the top 20, against 7.2–8.6% for PinSAGE and LightGCN. On **discovery** books it gets 2.1%, against 5.4–5.7%. Per-reader traits (activity, popularity of what they read, genre spread) don't predict the winner. That is probably why our first router (`moe.train_router`), built mostly on reader statistics, loses to the plain average (untested). #8's score router, which adds EASE and starts from tuned weights, does beat it (test 0.0979 vs. 0.0820).
 
 | Mode | User says | Selection objective (on `router_fit`) | Extra rule |
 |---|---|---|---|
@@ -204,11 +204,11 @@ Each mode is reported on its own target type, plus metrics that need no targets 
 - `novelty`: mean popularity percentile, where 0 = most popular;
 - `coverage`: share of the catalogue recommended to anyone.
 
-**Results** (test Recall@20 on all liked / continuation / discovery books, 3 experts):
-- **`balanced_bonus`** (β = 0.25) is the best overall, 0.0867 vs. 0.0820 for the plain average, and the best on continuation books (0.194).
-- **`familiar`'s tuned weights lose to the no-learning rule** on continuation books on test (0.154 vs. 0.171), even though they won on val. Use `balanced_bonus` for "more like my library".
-- **`discover`'s gain is the filter, not the weights:** `uniform_filtered` gets the same discovery recall (0.089 vs. 0.088). "Something new" = plain average + filter.
-- The no-learning `continuation_first` rule gets 0.055 overall, 38% above popularity (0.040) and 17–22% below each graph expert alone.
+**Results** (3 experts; every choice below is made on val, `router_tune` readers, and test is reported once):
+- **`balanced_bonus`** (β = 0.25) is the val winner overall (val Recall@20 0.152 vs. 0.147 for `balanced_split` and 0.135 for the plain average) and on continuation books (val 0.346). On test it gets 0.0867 overall vs. 0.0820 for the plain average, and 0.194 on continuation books.
+- **For "more like my library", use `balanced_bonus`:** on val it beats both `familiar`'s tuned weights and the no-learning `continuation_first` rule on continuation books (0.346 vs. 0.267 and 0.211). On test, `familiar` even falls below the rule (0.154 vs. 0.171).
+- **`discover`'s gain is the filter, not the weights:** on discovery books, `uniform_filtered` (plain average + the same filter) is about 0.002 below `discover` on val (0.126 vs. 0.128) and 0.001 above it on test (0.089 vs. 0.088). We use the plain average + filter for "something new" because it is simpler and the val gap is that small, not because of the test numbers.
+- The no-learning `continuation_first` rule gets 0.055 overall on test, 38% above popularity (0.040) and 14–18% below each graph expert alone (0.064–0.067).
 
 `tradeoff_val.png` plots continuation recall against discovery recall as the weights slide from `familiar` to `discover`.
 
@@ -403,7 +403,7 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 | 10 | intent modes (balanced / familiar / discover) next to their baselines (uniform + filter, continuation first, tuned blend + bonus) | via `moe/intents.py` |
 | 11 | "why this book?": LightGCN's own top pick explained on the full graph | `torch_geometric.explain`, `GNNExplainer` |
 | 12 | summary table of every method's test metrics, with the popularity and constant-rating baselines | |
-| 13 | optional (`REPRODUCE_REPORTED = True`): the blog post's headline with the repository's experts. Download the `checkpoints-v1` experts and check their SHA-256 (or, with `RETRAIN_REPOSITORY_EXPERTS = True`, retrain them with the reported runs' arguments), rescore them and retrain the reported `ease_pop_list` router (test Recall@20 0.0979). A second optional cell regenerates the blog figures. | via `moe/score_experts.py` |
+| 13 | optional (`REPRODUCE = True`): reproduce **every** committed result of the repository's experts (the blog post's numbers) with `moe/reproduce.py`, from the `checkpoints-v1` release (SHA-256 checked) or retrained with the reported runs' arguments (`RETRAIN_REPOSITORY_EXPERTS = True`), and print each next to the committed numbers. A second optional cell regenerates the blog figures. | via `moe/reproduce.py` |
 | 14 | zip the run outputs (not the 2 GB score matrices) and download them before the Colab session ends | |
 
 - **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
@@ -426,3 +426,33 @@ python -m common.process                  # check the printed fingerprint
 python -m graphtransformer.train_graph_transformer --device cuda --out runs/gt_full
 ```
 `--device auto` picks CUDA, then MPS, then CPU. The co-rating neighbour cache is written to `data/processed/cache/`.
+
+## Reproducing every reported result (`moe/reproduce.py`)
+
+Every committed run can be re-run with the arguments it recorded. Each step writes to `runs/repro/<run>/`
+(the committed runs are never overwritten) and prints its key numbers next to the committed ones; the
+table also goes to `runs/repro/comparison.json`.
+
+```bash
+python -m moe.reproduce                                    # every step, experts from the checkpoints-v1 release
+python -m moe.reproduce --retrain-experts                  # retrain the three experts first
+python -m moe.reproduce --steps popularity ease score_matrices score_ease_pop_list   # a subset, in this order
+```
+
+| Step | Reproduces |
+|---|---|
+| (experts) | `runs/lgcn_L3_d64`, `runs/pinsage_sweep/lr3e-4`, `runs/gt_d64_L2` (only with `--retrain-experts`) |
+| `popularity` | `runs/popularity` |
+| `ease` | `runs/ease` |
+| `moe_router` | `runs/moe`, including `val_router_tune.json` (`moe.train_router --eval-tune-all`) |
+| `intents` | `runs/intents` |
+| `score_matrices` | `runs/moe_scores` (needed by the next five) |
+| `score_3exp_list`, `score_ease_bpr`, `score_ease_list`, `score_ease_list_t05`, `score_ease_pop_list` | `runs/moe_score_*` (PR #8's configs; `ease_pop_list` is the headline, test Recall@20 0.0979) |
+
+- **Cost:** from the released checkpoints, about 3 hours on a T4, mostly the graph transformer's scoring;
+  retraining the experts adds a few hours. The score-router steps hold up to four 2 GB matrices on the GPU.
+- **Expected agreement:** only GPU nondeterminism should move the last digit; retrained experts differ a
+  little more. `runs/moe` was scored with the experts on CUDA and `runs/intents` on CPU; the device isn't one
+  of the reproduced arguments.
+- **Tested:** `tests/test_reproduce.py` checks every step's arguments against the committed `results.json`
+  and runs every step end to end on the synthetic data. The notebook's §13 calls the same module.

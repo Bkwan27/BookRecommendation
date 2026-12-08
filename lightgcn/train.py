@@ -79,7 +79,7 @@ def make_scorer(model):
     return score
 
 
-def parse_args():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data_dir", type=str, default=data.PROC_DIR, help="output dir of `python -m common.process`")
     parser.add_argument("--dim", type=int, default=64)
@@ -100,7 +100,8 @@ def parse_args():
                              "'all' = every val user (not recommended: overlaps the router's users)")
     parser.add_argument("--popularity", action="store_true", help="only run the most-popular baseline")
     parser.add_argument("--name", type=str, default=None)
-    return parser.parse_args()
+    parser.add_argument("--out", type=str, default=None, help="run directory (default: runs/<name>)")
+    return parser.parse_args(argv)
 
 
 def save_json(obj, path):
@@ -108,8 +109,10 @@ def save_json(obj, path):
         json.dump(obj, f, indent=2)
 
 
-def main():
-    args = parse_args()
+def main(argv=None):
+    """Train (or, with --popularity, just evaluate the popularity baseline). argv: CLI-style arguments,
+    so notebooks can call it in-process; None reads sys.argv."""
+    args = parse_args(argv)
 
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -131,7 +134,7 @@ def main():
     else:
         run_name = f"lgcn_L{args.layers}_d{args.dim}_lr{args.lr}_reg{args.reg}"
 
-    out_dir = os.path.join(RUNS_DIR, run_name)
+    out_dir = args.out or os.path.join(RUNS_DIR, run_name)
     os.makedirs(out_dir, exist_ok=True)
     results_path = os.path.join(out_dir, "results.json")
 

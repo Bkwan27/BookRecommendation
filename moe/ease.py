@@ -71,13 +71,17 @@ class EASEExpert:
         return cls(X, ease_B(X, res["lam"]), device)
 
 
-def main(argv=None):
+def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--processed-dir", default="data/processed")
     p.add_argument("--out", default="runs/ease")
     p.add_argument("--lams", type=float, nargs="+", default=[300, 1000, 3000, 10000])
     p.add_argument("--variants", nargs="+", default=["pos", "all"])
-    a = p.parse_args(argv)
+    return p.parse_args(argv)
+
+
+def main(argv=None):
+    a = parse_args(argv)
     t0 = time.time()
     data = load_processed(a.processed_dir)
     select = load_val_roles(data)["expert_select"]
