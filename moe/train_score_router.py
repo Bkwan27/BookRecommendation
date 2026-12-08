@@ -60,7 +60,7 @@ def check_scores_meta(meta: dict, experts, data: dict) -> None:
         role = meta.get(e, {}).get("select_role")
         if role != "expert_select":
             raise ValueError(f"scores for {e!r} come from a run selected on {role!r} val users, not "
-                             "'expert_select'; rescore with moe.score_experts / moe.score_ease")
+                             "'expert_select'; rescore with moe.score_experts / moe.score_ease / moe.score_rp3beta")
 
 
 # ----------------------------------------------------------------------------------------- features
@@ -389,7 +389,7 @@ def _compositions(n, k):
 
 
 # ------------------------------------------------------------------------------------------ main
-def main(argv=None):
+def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
     a("--processed-dir", default=str(DEFAULT_PROCESSED))
@@ -422,7 +422,11 @@ def main(argv=None):
     a("--seed", type=int, default=0)
     a("--debug-users", type=int, default=0, help="DEBUG ONLY: subsample val and test users")
     a("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    args = p.parse_args(argv)
+    return p.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
     device = torch.device(args.device)

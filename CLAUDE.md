@@ -1,59 +1,134 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-04.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-08.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
+## Course requirements (read first)
+The project follows the CS224W Fall 2026 project handout:
+<https://docs.google.com/document/d/1DTp6Zek4YX3sIp-Sn6Xnoiexp0fNFYXZ/edit>. Check every change
+against it.
+- **Project type 1, "Real-world applications of GNNs":** book recommendation on goodbooks-10k (a
+  public dataset), framed as a graph ML problem and solved with GNNs and PyG. The handout's
+  recommender example: users and items as nodes, interactions as edges, Recall@K for ranking, RMSE
+  for ratings, LightGCN as the reference model. Applying an existing model to a new dataset isn't
+  enough. It asks for novelty or comprehensive analyses (ablations, comparisons between
+  architectures).
+- **Due Thursday 2026-12-10, 11:59pm PT:** a private draft link to the Medium blog post, the Medium
+  account name, and the Google Colab. Don't publish the blog post; the staff review it first.
+- **Grading (80% of the project grade):**
+  - Blog post, 50 points: motivation and explanation of the data/task (10), appropriateness and
+    explanation of the models (10), insights and results (10), figures (10), code snippets (10).
+  - Colab, 25 points: code correctness and design (15); documentation, i.e. class/function
+    descriptions and comments in the code (10).
+  - Medium account name, 5 points.
+- **The Colab must contain:**
+  - a high-level summary of what the code does and what the task is;
+  - all the code to reproduce the blog's results: data preprocessing, model definitions, training
+    and evaluation;
+  - detailed comments on what each cell does.
+- **The blog post must:**
+  - open with "By <names> as part of the Stanford CS224W course project.";
+  - explain the graph ML step by step, for readers who know ML, deep learning and PyTorch but not
+    graph ML;
+  - include PyG code snippets with explanations;
+  - have many figures (gifs > images > text), crediting any borrowed image;
+  - cite papers as [1], [2], …;
+  - link to the Colab that reproduces the results;
+  - take about 10 minutes to read, and not criticise other research or research groups.
+- **Compute:** the course gives GCP credits that can be linked to a Colab notebook (handout §4.5).
+  That's a fallback while the cluster's GPU partition is failing.
+
+**What this means for the work now:**
+- **The Colab and the blog post are the graded deliverables.** The repository is how we get there.
+  Until 12-10, work that can't reach the notebook or the blog doesn't count toward the grade.
+- **Everything the blog reports must be reproducible from the Colab.**
+- **Decided (2026-12-08): the blog's headline numbers come from the repository run.** Every result
+  in this file comes from the repository's experts (`lightgcn/`, `pinsage/`, `graphtransformer/`),
+  including the headline 0.0979.
+  - The notebook's §13 reproduces it, from the released checkpoints or by retraining the experts
+    with the reported runs' arguments.
+  - The notebook's own PyG run is a second table if it finishes in time.
+  - The professor confirmed that either a Colab or a repository counts as the code submission, so
+    the repository is the fallback.
+- **What we have for "comprehensive analyses":**
+  - comparisons between architectures: three GNN experts, EASE and popularity;
+  - ablations: plain average vs. tuned weights vs. per-user router, with and without EASE;
+  - the oracle gap;
+  - intent modes next to simple baselines;
+  - RMSE next to the constant baselines;
+  - GNNExplainer explanations.
+
 ## Summary
-- **All three experts have final checkpoints** on the shared split (fingerprint `54afd23cf75a`), each
-  selected on `expert_select` val users only. On test they are within 0.003 Recall@20 of each other
-  (0.064–0.067), well above popularity (0.040).
-- **The router has run on the fixed code (`runs/moe`), and the plain average of the three experts
-  beats both learned routers**, on val (`router_tune` users) and on test (Recall@20 0.0820 against
-  0.0791 for the MoE and 0.0785 counts-only). All three are 18–23% above the best single expert
-  (0.0668). See "Router runs".
-- **Bryan's #8 (score-matrix router plus an EASE expert) has been rescored on the final
-  checkpoints, and its MoE with EASE beats uniform on val.** The val winner across its five configs
-  (MoE over the three experts + EASE + popularity) gets test Recall@20 0.0979, against 0.0820 for
-  the 3-expert uniform average. Its expert-alone and uniform numbers match `runs/moe` exactly.
-  Without EASE, the per-user router doesn't move off the grid weights (0.0839). See "Score-matrix
-  router (#8)".
-- **Two open PRs.** #4 holds the shared code and all the expert work (on 2026-12-03 Bryan merged #7
-  into it, which also marked #5 and #6 as merged); Derek pushed the review fixes (`e5112d2`) and
-  Sacha approved it. #8 is Bryan's, against `main`.
+- **Two days to the deadline.** Everything is merged into `main` (2026-12-08): #4, #8 and #12, which
+  carries #9 and #10. The PyG Colab notebook passes SMOKE on a GPU, including §13, which reproduces
+  every committed result with `moe/reproduce.py`. It has never run on the full data. There is no
+  blog draft in the repository.
+- **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
+  Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
+  PRs. Ask Bryan or Derek only for something urgent.
+- **Headline (repository experts):** #8's MoE over the three experts + EASE + popularity is the val
+  winner: test Recall@20 0.0979, against 0.0820 for the plain average of the three experts and
+  0.0668 for the best single expert (LightGCN). See "Score-matrix router (#8)".
+- **The plain average beats `moe.train_router`'s learned routers** (`runs/moe`, test 0.0820 against
+  0.0791). Per-user routing only helps in #8, and only once EASE is an expert.
+- **Intent modes (#9):** a tuned blend plus a bonus for books by an author or series the reader
+  already knows (`balanced_bonus`) is the best 3-expert method on val and on test (test 0.0867). The
+  "something new" mode's gain comes from its filter, not its weights. See "Intent modes (#9)".
+- **All three experts have final checkpoints** on the shared split (fingerprint `54afd23cf75a`),
+  each selected on `expert_select` val users only. On test they are within 0.003 Recall@20 of each
+  other (0.064–0.067), well above popularity (0.040). EASE alone gets 0.0794, above all three.
+- **No open PRs.** See "Branches and PRs".
 
 ## Branches and PRs
 
-| PR | Branch → base | Author | What | State |
+| PR | Branch → base | Author | What | State (2026-12-08) |
 |---|---|---|---|---|
-| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (published val roles, shared loss and negatives, router, one-pass evaluation), plus #5, #6 and #7 below | Open: fixes pushed (`e5112d2`); approved by Sacha, Bryan's review pending |
-| #5 | `derek/lightgcn-train` → `derek/moe-shared` | Derek | LightGCN selects on `expert_select`; first (CPU) run | Merged into `derek/moe-shared` (via #7) |
-| #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
-| #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
-| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes, `.gitignore` fix and rescore results pushed (2026-12-04); waiting on Sacha's cross-check |
+| #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (val roles, shared loss and negatives, router, one-pass evaluation) and all the expert work (#5–#7) | Merged 2026-12-08 (`d1c973d`) |
+| #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE, rescore on the final checkpoints; contains #4 | Merged 2026-12-08. Its description still shows the old numbers |
+| #9 | `derek/intent-modes` → `derek/moe-shared` | Derek | Intent modes (`moe/intents.py`, `runs/intents`) | Closed 2026-12-08: merged through #12, with Sacha's review fixes |
+| #10 | `derek/colab-pyg` → `derek/intent-modes` | Derek | PyG Colab notebook (§1–§11), EASE expert (`moe/ease.py`, `runs/ease`), blog figures | Closed 2026-12-08: merged through #12, with Sacha's review fixes |
+| #11 | `bkwan/colab-pyg` → `derek/colab-pyg` | Bryan | Same branch as #12, against `derek/colab-pyg` | Closed 2026-12-08: duplicate of #12 |
+| #12 | `bkwan/colab-pyg` → `main` | Bryan, Sacha | #9 and #10 (merged by Bryan, `9a25d5d`), notebook §9 and §13, RP3β, and Sacha's review and pre-run fixes | Merged 2026-12-08 |
+| #5–#7 | into `derek/moe-shared` | Derek, Sacha | LightGCN and PinSAGE selection, final expert runs | Merged 2026-12-03 |
 
-**What's left to merge:** #4, then #8. `main` hasn't changed since #3 (2026-11-11). Bryan merged
-`derek/moe-shared` into #8 (`9a1c704`), so #8 contains all of #4, and merging #8 alone would also
-mark #4 as merged. Merging #4 first keeps #8's diff to Bryan's own work. The two merge cleanly.
-Start new work from `derek/moe-shared` until #4 merges, then from `main`.
+**How it was merged:** merging #9 on its own would have conflicted with #8 in the README. #12
+(`bkwan/colab-pyg`) contains #9 and #10 with Bryan's resolution, so it was merged instead, and #9,
+#10 and #11 were closed.
+- **Stacked PRs** can only be merged through GitHub's asynchronous merge API:
+  `gh api -X PUT repos/Bkwan27/BookRecommendation/pulls/<n>/merge-async -f merge_method=merge -f
+  merge_action=direct_merge`, then poll `.../merge-async/<uuid>`. `gh pr merge` refuses them.
 
-**Pull before pushing to `derek/moe-shared`, and never force-push it.** A force-push from a copy
-older than the #7 merge would silently drop #5, #6 and #7 from #4.
+**Where to start new work:** from `main`, on a new branch. The notebook clones `main`
+(`BRANCH = "main"`).
+
+**Pull before pushing to a shared branch, and never force-push one.** A force-push from an old copy
+silently drops the merges since.
 
 ## Rules that matter most
+- **Course requirements first** (see the top section). With the deadline this close, finishing the
+  Colab and the blog post comes before new experiments.
 - **Selection:** experts pick checkpoints and configs on val Recall@20 of `expert_select` users
   only. The router fits on `router_fit` and tunes on `router_tune`. Nobody tunes on another role's
   users (README invariants 11–13).
 - **Test is evaluated once**, on the selected checkpoint. **Never choose a run, config or epoch by
   test**, even when a val-worse run tests better (it has happened, see below). Report the val winner
-  and say so.
+  and say so. The same goes for recommendations in the README and the blog: argue them from val.
 - **Every `results.json` records the fingerprint and `select_role`.** `moe/experts.py` refuses a
   run without both (or with `select_role` other than `expert_select`).
 - **Use relative paths** (`--data data/processed`, `--out runs/<name>`), so `results.json` and logs
   don't record anyone's absolute local paths.
-- **Commit** each run's `results.json` and `train.log`. Checkpoints (`*.pt`) are gitignored; share
-  them as GitHub release assets, not commits (see "Final expert checkpoints").
-- **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`).
+- **Commit** each run's `results.json` and `train.log`, both from the same command. Checkpoints
+  (`*.pt`) and score matrices are gitignored; share checkpoints as GitHub release assets, not
+  commits (see "Final expert checkpoints").
+- **Run `python -m pytest -q tests` before pushing.** 57 tests on `main`; the real-data split test is
+  skipped without `data/processed`.
+- **Check the notebook with**
+  `SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`
+  (about 30 s) after changing it, `common/` or `moe/`. Run it on a GPU as well as on a CPU: the §6
+  device bug only showed on a GPU. PyG isn't installed in Sacha's Python, so use a separate
+  environment with `torch_geometric==2.8.1`, `nbconvert` and `ipykernel`, created with
+  `--system-site-packages` so it reuses the installed CUDA torch.
 
 ## Final expert checkpoints
 
@@ -67,12 +142,15 @@ older than the #7 merge would silently drop #5, #6 and #7 from #4.
 \*The graph transformer checks a fixed sample of 2,000 `expert_select` users per epoch; the other
 two check all 10,552. Test covers all 52,963 test users and all 599,154 held-out ratings. The graph
 transformer's star accuracy is 0.490, against 0.379 for always predicting the majority star.
+`runs/gt_d64_L2/results.json` got its `select_role` after the fact: its args show `max_users 0`,
+i.e. it selected on 2,000 `expert_select` users. A `select_role_note` in the file says so.
 
 **Checkpoint files** (gitignored, about 84 MB in total): `runs/lgcn_L3_d64/best.pt` (16 MB),
 `runs/pinsage_sweep/lr3e-4/model.pt` (13 MB) and `runs/gt_d64_L2/best.pt` (55 MB). They are in the
 public [`checkpoints-v1`](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1)
 release, renamed because two are called `best.pt`. Its notes give each file's SHA-256 and the
-commands that move it back into place. To fetch them, from the repo root:
+commands that move it back into place. The notebook's §13 downloads and verifies them. To fetch them
+by hand, from the repo root:
 ```bash
 gh release download checkpoints-v1 -R Bkwan27/BookRecommendation -D ckpt
 mv ckpt/lgcn_L3_d64-best.pt runs/lgcn_L3_d64/best.pt
@@ -85,12 +163,12 @@ card.
 
 ## What the results say
 - **The experts are nearly tied on average.** LightGCN is best on Recall@20 and Recall@50, and the
-  graph transformer on Hit@20. The graph transformer is the only expert with a rating head: RMSE
-  0.853 against 0.966 for always predicting the mean rating.
+  graph transformer on Hit@20. The graph transformer is the only repository expert with a rating
+  head: RMSE 0.853 against 0.966 for always predicting the mean rating.
 - **Val and test rank the experts differently.** On val, PinSAGE leads clearly and LightGCN is last;
   on test, LightGCN is best. Val-to-test drops: PinSAGE ~43%, graph transformer ~38%, LightGCN ~29%.
-  The MoE router does give LightGCN little weight (2–14%), but it also loses to the plain average
-  on val, so the problem isn't only the val-to-test shift (see "Router runs").
+- **Which expert wins depends on the book, not the reader** (#9): the graph transformer is best on
+  books by an author or series the reader already knows, and worst on new-author books.
 - **The MoE has to win per user.** With the averages this close, the oracle gap (best expert per
   user minus the best single expert) shows how much any router can gain. It is large: 0.131 against
   0.067 on test.
@@ -107,10 +185,10 @@ card.
   noise of the 2,000-user sample.
 
 ## Router runs (`runs/moe`, Sacha, 2026-12-03)
-The reported run: the three final experts and default router settings, on the fixed code
-(`22bfee0`, after `e5112d2`). The MoE kept epoch 14 of 19, the counts-only router epoch 5 of 10.
-Val is all 10,552 `router_tune` users (`runs/moe/val_router_tune.json`, evaluated afterwards for
-analysis; the routers picked their epoch on 3,000 of them). Test is all 52,963 test users.
+The three final experts and default router settings, on the fixed code (`22bfee0`). The MoE kept
+epoch 14 of 19, the counts-only router epoch 5 of 10. Val is all 10,552 `router_tune` users
+(`runs/moe/val_router_tune.json`, evaluated afterwards for analysis; the routers picked their epoch
+on 3,000 of them). Test is all 52,963 test users.
 
 | Method | Val R@20 | Test R@20 | Test N@20 | Test Hit@20 | Test R@50 |
 |---|---|---|---|---|---|
@@ -125,152 +203,247 @@ analysis; the routers picked their epoch on 3,000 of them). Test is all 52,963 t
 - **Each expert alone reproduces its own run's test numbers exactly**, so the adapters and the
   one-pass evaluation agree with the expert trainers.
 - **Combining experts is where the gain is.** The uniform average is 23% above LightGCN on test
-  Recall@20; both routers are about 18% above it, so learning per-user weights gives back part of
-  that.
-- **The val winner is the uniform average**, on every val metric. It is the method to report unless
-  something beats it on `router_tune` (see #8). The MoE's slightly higher test Hit@20 can't be used
-  to pick it.
-- **It isn't the val-to-test shift.** Uniform also beats both routers on the `router_tune` users,
-  so the router learns worse-than-uniform weights on the same kind of users it was tuned on.
+  Recall@20; both routers are about 18% above it.
+- **Uniform is the val winner here**, on every val metric, and it also beats both routers on the
+  `router_tune` users. So the router learns worse-than-uniform weights on the same kind of users it
+  was tuned on; it isn't the val-to-test shift.
 - **Weights** (mean gate on each user's top 20): the MoE gives the graph transformer 56–87% (most on
   unpopular books), PinSAGE 11–31% and LightGCN 2–14% (rising with book popularity). The
   counts-only router gives LightGCN 14–35%. Val and test weights match within 0.014 in every bucket.
-- **The weights aren't stable from run to run.** Against the preliminary run below, only
-  `e5112d2`'s feature and cache changes differ, yet LightGCN's share went from about 1% to 2–14% and
-  the selected epoch from 9 to 14, while test Recall@20 moved by 0.0003. Run a few `--seed`s before
-  the report reads anything into the weights.
+- **The weights aren't stable from run to run.** Against the preliminary run (`runs/moe_prelim`),
+  only `e5112d2`'s feature and cache changes differ, yet LightGCN's share went from about 1% to
+  2–14% and the selected epoch from 9 to 14, while test Recall@20 moved by 0.0003. Any figure of
+  these weights must say it's a single run (`figures/router_weights.png` does). The preliminary
+  run's other rows match `runs/moe`; its MoE got test 0.0788. Its saved routers don't load with the
+  current features.
 - **The oracle is about twice the best expert.** That overstates what routing can gain (it is the
   best of three noisy per-user scores), but there is room above uniform.
 - **Untested guess at the cause:** the router trains on 116 candidates per user (the user's val
   ratings, low stars included, plus 64 random and 32 hard negatives) with a star-graded loss. That
   probably favours the graph transformer, which was trained to order rated books by star, and
   penalises LightGCN on the hard negatives. Full-catalogue Recall@20 is a different task.
-- **Preliminary run** (`runs/moe_prelim`, code at `9348fba`, before `e5112d2`): identical expert,
-  uniform and oracle rows, and test Recall@20 0.0788 (MoE) and 0.0785 (counts-only). Its logged
-  `rating` loss (3.6–3.7, against about 1.09 now) was inflated by the dropout bug, which never
-  affected a ranking, because that term gives the router no gradient. Its saved routers don't load
-  with the new features.
 
-## Score-matrix router (#8, Bryan, 2026-12-03)
+## Score-matrix router (#8, Bryan)
 `moe/train_score_router.py` trains over precomputed `[users × books]` score matrices
-(`moe/score_experts.py`, 2 GB each, written to `runs/moe_scores/`), so router epochs are cheap. It
-starts from grid-searched global weights (`--init grid`), uses BPR or listwise loss, and can add a
-popularity expert and an EASE expert (`moe/score_ease.py`, tuned on `expert_select`). It fits on
-`router_fit`. By default (`--grid-split half`), it searches the grid weights on a fixed half of
-`router_tune` and picks epochs and the reported method on the other half. The README has a section
-on it. The sweep runs on the cluster: `runs/moe_score_sweep.sh` rescores the three final experts,
-then EASE, then trains five router configs into `runs/moe_score_*` (`slurm/expert.sbatch`).
-- **Review fixes** (`8b521e9`, `034a440`, 2026-12-03; checked by Sacha, 41 tests pass on #8):
-  - `meta.json` records each expert run's fingerprint and `select_role`, and `train_score_router`
-    refuses any expert not selected on `expert_select` (a test covers this).
-  - The default paths (`runs/moe_scores`, `runs/moe_score`) no longer collide with `runs/moe`.
-  - An end-to-end test on the synthetic data, a README section, the slurm Python path, no
-    `--val-seed` flag, and `ValueError` instead of bare `assert`s.
-  - The grid search and the selection use disjoint halves of `router_tune` (review item 6).
-  - The non-compliant `runs/moe_{lightgcn,pinsage,gt}` are dropped.
-- **`.gitignore`:** fixed (2026-12-04). `runs/moe_scores/*.npy` and `*.npz` are ignored, and
-  `meta.json` is committed.
-- **Rescore on the final checkpoints** (2026-12-04, `runs/moe_scores`, `runs/moe_score_*`).
-  `meta.json` shows all three `checkpoints-v1` runs with `select_role: expert_select`. Every config
-  searches its grid on the same 5,276 `router_tune` users and selects on the other 5,276. Test is
-  all test users.
+(`moe/score_experts.py`, 2 GB each, written to `runs/moe_scores/`, gitignored), so router epochs are
+cheap. It starts from grid-searched global weights (`--init grid`), uses BPR or listwise loss, and
+can add a popularity expert and an EASE expert (`moe/score_ease.py`, tuned on `expert_select`). It
+fits on `router_fit`. By default (`--grid-split half`), it searches the grid weights on a fixed half
+of `router_tune` and picks epochs and the reported method on the other half. The README has a
+section on it. Sacha approved it on 2026-12-06, after the cross-check below.
+- **Safeguards:** `meta.json` records each expert run's fingerprint and `select_role`, and
+  `train_score_router` refuses any expert not selected on `expert_select`.
+- **The sweep** is `runs/moe_score_sweep.sh`: it rescores the three experts, then EASE, then trains
+  the five router configs below (`slurm/expert.sbatch` on the cluster).
+- **Not reportable:** #8's PR description still shows numbers from old expert runs that selected
+  on all val users (0.0866 for grid weights, 0.0830 for uniform). They are superseded by the
+  table below.
 
-  | Config | Uniform test R@20 | Selected method | Selection val R@20 | Test R@20 | Test N@20 |
-  |---|---|---|---|---|---|
-  | 3 experts, listwise (`3exp_list`) | 0.0820 | grid weights | 0.1421 | 0.0839 | 0.0630 |
-  | + EASE, BPR (`ease_bpr`) | 0.0824 | grid weights | 0.1508 | 0.0890 | 0.0654 |
-  | + EASE, listwise (`ease_list`) | 0.0824 | MoE | 0.1627 | 0.0969 | 0.0752 |
-  | + EASE, listwise, t=0.5 (`ease_list_t05`) | 0.0824 | grid weights | 0.1508 | 0.0890 | 0.0654 |
-  | **+ EASE + popularity, listwise (`ease_pop_list`)** | 0.0803 | **MoE** | **0.1641** | **0.0979** | 0.0749 |
+**Rescore on the final checkpoints** (2026-12-04, `runs/moe_scores/meta.json`, `runs/moe_score_*`).
+Every config searches its grid on the same 5,276 `router_tune` users and selects on the other 5,276.
+Test is all test users.
 
-  - **Cross-check passes:** the experts alone (0.0668, 0.0640, 0.0640) and the 3-expert uniform
-    average (0.0820) match `runs/moe` exactly. EASE alone gets 0.0794 (selection val 0.1285).
-  - **The val winner is `ease_pop_list`'s MoE**, 19% above uniform and 47% above the best single
-    expert on test. Its val lead over `ease_list` (0.0014 on 5,276 users) is within noise, so treat
-    the two as tied.
-  - **The per-user router only helps with EASE and listwise loss.** With the three graph experts
-    alone, and with BPR or t=0.5, no router epoch beats the grid weights, so the grid is selected.
-  - Once EASE is in, the grid weights give LightGCN 0 (PinSAGE 0.5, graph transformer 0.4–0.45,
-    EASE 0.05–0.1).
-- **Earlier results, not reportable** (test Recall@20, from the PR description, on the old expert
-  runs that selected on all val users): the 3-expert sweep picked the grid-tuned fixed weighting,
-  0.0866, against 0.0830 for uniform, and its per-user router stayed at the grid weights. EASE alone
-  got 0.0794, above every graph expert.
+| Config | Uniform test R@20 | Selected method | Selection val R@20 | Test R@20 | Test N@20 |
+|---|---|---|---|---|---|
+| 3 experts, listwise (`3exp_list`) | 0.0820 | grid weights | 0.1421 | 0.0839 | 0.0630 |
+| + EASE, BPR (`ease_bpr`) | 0.0824 | grid weights | 0.1508 | 0.0890 | 0.0654 |
+| + EASE, listwise (`ease_list`) | 0.0824 | MoE | 0.1627 | 0.0969 | 0.0752 |
+| + EASE, listwise, t=0.5 (`ease_list_t05`) | 0.0824 | grid weights | 0.1508 | 0.0890 | 0.0654 |
+| **+ EASE + popularity, listwise (`ease_pop_list`)** | 0.0803 | **MoE** | **0.1641** | **0.0979** | 0.0749 |
+
+"Uniform" averages every input of that config. With EASE and popularity in, it is 0.0803; the
+3-expert plain average quoted elsewhere is 0.0820.
+- **Cross-check passes:** the experts alone (0.0668, 0.0640, 0.0640) and the 3-expert uniform
+  average (0.0820) match `runs/moe` exactly. EASE alone gets 0.0794 (selection val 0.1285).
+- **The val winner is `ease_pop_list`'s MoE**, 19% above the 3-expert plain average and 47% above
+  the best single expert on test. Its val lead over `ease_list` (0.0014 on 5,276 users) is within
+  noise, so treat the two as tied.
+- **The per-user router only helps with EASE and listwise loss.** With the three graph experts
+  alone, and with BPR or t=0.5, no router epoch beats the grid weights, so the grid is selected.
+- **Once EASE is in, the grid weights give LightGCN 0** (PinSAGE 0.5, graph transformer 0.4–0.45,
+  EASE 0.05–0.1).
 - **Read with `runs/moe`:** a tuned global weighting helps on its own (0.0839 against 0.0820), and
   per-user routing helps once EASE is an expert. `moe.train_router` has neither; #8 has both.
+- **RP3β** (`moe/score_rp3beta.py`, `runs/moe_score_rp3_sweep.sh`, on `bkwan/colab-pyg`) hasn't run
+  on the full data.
 
-## #4 review items: fixed (Derek, 2026-12-03)
-All of Sacha's review comments on #4 are addressed, each with a regression test (41 tests).
-1. **Rating loss (`moe/router.py`).** `mix_star_logprob` now also returns where the mixture is
-   defined. Candidates whose rating-head experts were all hidden by expert dropout are left out of
-   the rating term, instead of adding an NLL of ~27. With one rating-head expert the term still gives
-   the router no gradient; that's documented in the README, not a bug.
-2. **Selection check (`moe/experts.py`).** Runs are refused without a fingerprint, with another one,
-   or unless `select_role == "expert_select"`. The graph-transformer trainer now writes
-   `select_role`, and `--max-users` debug runs write `debug_max_users` (refused).
-   `runs/gt_d64_L2/results.json` got the field after the fact (its args show `max_users 0`, i.e. it
-   selected on 2,000 `expert_select` users); a `select_role_note` says so. All four committed
-   expert runs pass the check.
-3. **Split loader (`common/val_split.py`).** The committed file is authoritative: it's not
-   regenerated on load, mismatches raise `ValueError`, and `write_published` refuses to replace a
-   different file without `--force`. Reproducibility is a test (passes on the real data here).
+## Intent modes (#9, Derek, `runs/intents`)
+`moe/intents.py` adds user-facing modes on top of the router. Each mode is a fixed weighting of the
+three frozen experts: grid-searched on 4,000 `router_fit` users, checked on all `router_tune` users,
+and test is evaluated once.
+- **"Continuation" books** share an author or series with the reader's history. History means
+  train books for val, and train + val books for test and serving.
+- **Weights** are given as (LightGCN, PinSAGE, graph transformer).
 
-Minor, also fixed:
-- `corated_neighbors` copies a CSR input.
-- The graph-transformer trainer loads the processed data once, and loads val roles only for
-  non-debug runs.
-- `--val-seed` was removed from `moe.train_router`; seed 0 is fixed.
-- `--test-users N` samples from users with test targets; an empty evaluation raises.
-- The tune cache is float32 and is checked by user ids.
-- Unknown publication years get a neutral value plus a flag.
-- The PinSAGE adapter leaves the model in eval mode.
+| Mode | Weights | Val R@20 all | Test R@20 all | Test, continuation | Test, discovery |
+|---|---|---|---|---|---|
+| uniform | 1/3 each | 0.1351 | 0.0820 | 0.119 | 0.060 |
+| balanced | (0, .5, .5) | 0.1435 | 0.0826 | 0.133 | 0.054 |
+| **balanced_bonus** | (0, .5, .5) + β = 0.25 | **0.1520** | **0.0867** | **0.194** | 0.032 |
+| familiar | (0, .25, .75) | 0.1285 | 0.0787 | 0.154 | 0.038 |
+| continuation_first (rule) | none | 0.0681 | 0.0549 | 0.171 | 0 |
+| discover (+ filter) | (.25, .5, .25) | 0.0821 | 0.0574 | 0 | 0.088 |
+| uniform + filter | 1/3 each | 0.0809 | 0.0578 | 0 | **0.089** |
+
+- **The graph transformer specialises in continuation books:** test 0.146 against 0.072–0.086 for
+  the other two experts. On discovery books it gets 0.021 against 0.054–0.057.
+- **`balanced_bonus` wins on val and on test**, overall and on continuation books. Its β was chosen
+  on `router_fit`. It is a 3-expert method; its val users differ from #8's selection half, so don't
+  compare the two pipelines' val numbers directly. The headline stays #8's.
+- **`familiar`'s tuned weights lose to the no-learning rule on test** continuation books (0.154 vs.
+  0.171), although they win on val (0.267 vs. 0.211). `balanced_bonus` beats both on val (0.346).
+- **`discover` ≈ plain average + filter** (discovery recall: val 0.128 vs. 0.126, test 0.088 vs.
+  0.089). The gain is the filter, not the weights.
+
+## PyG Colab notebook (`notebooks/book_recommendation_pyg.ipynb`)
+The graded Colab. It clones the repository, installs `torch_geometric==2.8.1` and reuses `common/`
+and `moe/`.
+
+| § | Content | PyG |
+|---|---|---|
+| 1–2 | Setup, the shared data pipeline, the test suite on the runtime's library versions | |
+| 3 | Graph of train ratings, with stars and recency on the edges | `HeteroData`, `T.ToUndirected` |
+| 4 | One training loop and loss for every expert (`common.losses.shared_objective`); target edges hidden from message passing | |
+| 5 | LightGCN | `torch_geometric.nn.models.LightGCN` |
+| 6 | Heterogeneous GraphSAGE with book content (PinSAGE-style) | `SAGEConv`, `to_hetero` |
+| 7 | Graph transformer with the star rating as an edge feature | `TransformerConv`, `HeteroConv` |
+| 8 | EASE as a fourth expert; uniform; tuned blend; MoE router; oracle | via `moe/` |
+| 9 | #8's score-matrix router over the PyG experts + EASE + RP3β + popularity | via `moe/` |
+| 10 | Intent modes next to their baselines | via `moe/intents.py` |
+| 11 | "Why this book?": GNNExplainer on LightGCN's own top pick | `torch_geometric.explain` |
+| 12 | Summary table | |
+| 13 | Optional (`REPRODUCE = True`): reproduce every committed result with `moe/reproduce.py`, from `checkpoints-v1` or retrained; regenerate `figures/` | |
+| 14 | Zip and download the run outputs | |
+
+- **Status:** the SMOKE run passes on CPU and on a GPU, but the notebook has **never run on the
+  full data**. The cluster's GPU jobs failed with signal 53 (2026-12-05/06), and nobody has run it on
+  Colab yet, so there are no PyG numbers.
+- **Pre-run review fixes (Sacha, 2026-12-08):**
+  - **§6 device bug:** GraphSAGE's lazy-initialization pass ran a CPU model on the GPU graph that §5
+    left behind. The CPU-only SMOKE runs couldn't show it; on Colab it would have crashed after
+    LightGCN.
+  - **§14 saves the results:** it zips the run outputs (no score matrices) and downloads them, since
+    a Colab VM's files are lost on disconnect.
+  - **§13 reproduces every committed result** via `moe/reproduce.py`: the experts (downloaded and
+    SHA-256-checked, or retrained with the reported runs' arguments), popularity, EASE, `runs/moe`
+    (with `val_router_tune.json`, via the new `moe.train_router --eval-tune-all`), `runs/intents`,
+    and the score matrices and five score-router configs. Each result is printed next to the
+    committed one. `tests/test_reproduce.py` checks every step's arguments against the committed
+    runs and runs every step on the synthetic data; in SMOKE mode §13 runs them all. A second §13
+    cell regenerates `figures/`.
+  - **A test-suite cell after §2** runs pytest on Colab's library versions before the long run.
+  - **RP3β is off by default** (`USE_RP3BETA = False`): §9 now runs the reported config, saving
+    ~2 GB and a 96-configuration sweep that has never run on the full data.
+  - **Smaller additions:**
+    - a GPU guard on Colab;
+    - peak GPU memory printed per section (`gpu_mem`);
+    - a header comment on every code cell, and docstrings on the expert classes;
+    - a constant-rating RMSE/accuracy row in §12;
+    - "which numbers are which" in the overview, and 0.0803 vs. 0.0820 labelled in §8.
+- **Local GPU:** the GTX 1660 Ti (6 GB) can't run the full notebook. §9 alone needs ~8.5 GB of
+  score matrices on the GPU, and RAM is too tight to keep them on the CPU. Use a T4 or the GCP
+  credits. The repository trainers do run locally.
+- **Link:**
+  <https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb>.
+  The notebook clones `main` (`BRANCH = "main"`).
+- **Memory on a T4 (15 GB), all estimates:**
+  - Graph transformer: message passing over each reader's 30 most recent ratings (1.6M of 4.77M
+    edges), plus DropEdge (keep 0.5) in training. About 5 GB for backward, down from about 29 GB
+    on the full graph.
+  - §9: by default four full score matrices on the GPU (popularity is a single row), about
+    8.5 GB; 10.7 GB with `USE_RP3BETA = True`. On top of that, about 2 GB is still held from §5–8,
+    plus about 1.2 GB for the grid search's standardized scores. The matrices stream from disk, so
+    Colab's RAM isn't the limit.
+  - §11: GNNExplainer over all 6.6M directed edges hasn't been measured.
+- **Runtime:** estimated at about 2 h for §1–12, plus about 3 h for §13 from the released
+  checkpoints (more with retraining). Not measured.
+- **Sacha checked Bryan's merge** (2026-12-08):
+  - all of #10 and #8 are in, with no conflict markers;
+  - Derek's code files are byte-identical;
+  - every one of Derek's notebook cells survived, with the memory fix intact;
+  - §13's SHA-256s match the release notes;
+  - 45 tests pass, 1 skipped.
+
+## Review points on #9 and #10 (Sacha, 2026-12-08): fixed
+All fixed on `bkwan/colab-pyg` and merged with #12:
+- **#9, README:** "14–18% below each graph expert" (was 17–22%); the recommendations are now argued
+  from val; "probably why" for the untested router explanation.
+- **#10:**
+  - `runs/ease` re-run with one command (12 configurations), so `train.log` and `results.json`
+    match. Same choice and test numbers: positive ratings, λ=300, test Recall@20 0.0794.
+  - The pipeline diagram's router node no longer claims "best overall", and its intent nodes follow
+    #9's results.
+  - "Best single GNN expert" in `router_comparison.png`.
+  - A note on `habit_vs_change.png` that its readers are picked extremes.
+  - 0.0803 vs. 0.0820 labelled in the notebook.
+- **Still open:**
+  - `figures/pipeline.png` / `.svg` need re-rendering from the updated `pipeline.dot`. Graphviz
+    (`dot`) isn't installed on Sacha's machine; Colab's §13 figure cell renders it if `dot` is there.
+  - #8's PR description still shows the old numbers and "pending" rows.
+
+## Blog figures (`figures/`)
+Built from committed runs by `figures/make_*.py`:
+- `graph_overview` and `habit_vs_change` (`make_graph_figures.py`);
+- `pipeline` (`make_pipeline_diagram.py`);
+- `router_comparison`, `intent_modes` and `router_weights` (`make_results_charts.py`);
+- `headline_results`, `score_router_configs`, `router_training`, `router_weights_ease`,
+  `oracle_share` and `recall_by_activity` (`make_score_router_charts.py`, Bryan).
+
+They show the repository-expert results. If the blog reports the notebook's PyG numbers instead,
+they need regenerating from the notebook's outputs.
 
 ## Other small open items
-- **Absolute local paths in committed results:** fixed (`args.data_dir` is now `data/processed` in
-  both files).
 - **PinSAGE `--epochs 0` crashes:** `fit()` calls `model.load_state_dict(None)` when no epoch ran
-  (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`.
+  (`pinsage/pinsage.py`, end of `fit`). Guard it or require `epochs >= 1`. (The notebook asserts
+  `epochs >= 1`.)
 
-## Next steps
-1. **Merge #4** once Bryan has reviewed it; Sacha has approved.
-2. **#8: approval, then merge after #4.** The review fixes, the `.gitignore` fix and the rescore
-   are in (see "Score-matrix router (#8)"). What's left:
-   - Update the PR description, which still shows the old numbers (Bryan).
-   - **Cross-check (Sacha):** the expert-alone and uniform test numbers match `runs/moe` (see the
-     section above). If Sacha agrees, Sacha approves #8.
-3. **Choose the reported method on `router_tune` only**, among each expert alone, the uniform
-   average, the grid-tuned weighting, and the MoE from either pipeline, with and without EASE. Never
-   choose by test. So far, #8's MoE with EASE (+ popularity) is the val winner (selection val
-   0.1641, test 0.0979). `runs/moe`'s MoE loses to uniform, and #8's per-user router without EASE
-   stays at the grid weights; report both alongside it. A few router seeds would show whether the
-   tie between `ease_pop_list` and `ease_list` holds.
-4. **`moe.train_router` follow-ups**, only if the report uses its weights: run 2–3 `--seed`s,
-   because the weights vary between runs, and save the `router_tune` evaluation and weights in its
-   `results.json`, which today needs an ad hoc script. #8's grid initialisation already covers the
-   "uniform as a floor" idea, so don't build it here. Each run takes about 40 min on Sacha's laptop
-   and needs `--processed-dir data/processed`; the default is an absolute path that ends up in
-   `results.json`.
-5. **Shared-loss decision** (open question on #4). The recommendation is to keep LightGCN and
-   PinSAGE on their own losses for the headline numbers, and add a shared-loss PinSAGE only as an
-   ablation if time allows. Until a second expert has a rating head, the MoE's star prediction is
-   just the graph transformer's, and the rating term doesn't train the router at all.
-6. **Analysis and report:**
-   - the uniform average as a baseline in every table, and the oracle gap;
-   - EASE, a non-graph model that beats every graph expert alone in #8, next to the graph experts;
-   - metrics by user-activity and book-popularity buckets;
-   - router weights against those buckets, on val and on test;
-   - RMSE and accuracy next to the constant baselines.
-7. **Optional:**
-   - PinSAGE `--epochs 0` crash (Sacha, see "Other small open items");
-   - a longer LightGCN run;
-   - make PinSAGE's defaults reproduce the reported run.
+## Next steps (deadline 2026-12-10, 11:59pm PT; in priority order)
+1. **Run the Colab on a T4 with the full data (critical path, Sacha).**
+   - Open the link above, choose Runtime → T4 GPU, then Run all.
+   - If a cell fails, don't restart: fix it and continue from that cell, since the trained experts
+     stay in memory.
+   - Note each section's numbers, its `[gpu]` peak and its time.
+   - Run §14 to download the results, and save the executed notebook (File → Download .ipynb).
+     Commit both.
+   - If time allows, run §13 (`REPRODUCE = True`; about 3 h), in a second session if one is
+     available, to reproduce every committed result.
+2. **Which numbers the blog reports:** the repository run (the headline, ready now), with the
+   notebook's PyG run as a second table if it finishes by Wed 2026-12-09, 8pm PT. §13 is the
+   Colab's reproduction of the headline. If the Colab doesn't run end to end by then, the blog links
+   the repository only.
+3. **Reviews and merges:** done (2026-12-08). Left: re-render `pipeline.png`, and #8's PR
+   description.
+4. **Write the blog post (50 points).**
+   - One person owns the Medium draft; the others can write in a shared Google Doc first (handout
+     §4.3).
+   - Cover each rubric item: motivation, data and task; the models and why they fit; insights and
+     results; figures; PyG code snippets from the notebook.
+   - In the results tables:
+     - the plain average and the oracle gap in every table;
+     - EASE next to the graph experts;
+     - RMSE and star accuracy next to the constant baselines;
+     - breakdowns by reader activity and book popularity (`recall_by_activity.png`).
+   - Add the "By …" line, references and the Colab link.
+   - Submit the private draft link and the Medium account name. Don't publish.
+5. **Colab documentation pass (10 points):** every class and function has a docstring, every cell
+   has a comment, and the top cell summarises the task and the results.
+6. **Only if time allows:**
+   - router seeds for the `ease_pop_list` / `ease_list` tie;
+   - RP3β on the full data (§9 runs it);
+   - the old optional items: the PinSAGE `--epochs 0` crash, a longer LightGCN run, PinSAGE
+     defaults that reproduce the reported run.
+   
+   Dropped for the deadline: `moe.train_router` seeds and the shared-loss ablation. The notebook's
+   experts all use the shared loss and all have rating heads.
 
 ## Environment notes
 - **Versions this was verified with:** Python 3.12, torch 2.11.0+cu128, NumPy 2.1.1, SciPy 1.15.0,
-  pandas 3.0.6, pytest 9.2.0, on Windows with a GTX 1660 Ti. Derek's runs were on macOS (CPU; no
-  sparse support on Apple MPS). The cluster path is `slurm/train_gpu.sbatch` (see the README).
+  pandas 3.0.6, pytest 9.2.0, on Windows with a GTX 1660 Ti. PyG isn't installed on Sacha's
+  machine, so the notebook was read there, not run. Derek's runs were on macOS (CPU; no sparse
+  support on Apple MPS). The cluster path is `slurm/train_gpu.sbatch` (see the README), and
+  `slurm/notebook.sbatch` runs the notebook and logs GPU memory.
 - **Val split:** the committed `common/splits/val_roles_54afd23cf75a_seed0.npz` reproduces exactly
-  on Windows with NumPy 2.1.1 and on Derek's machine.
+  on Windows with NumPy 2.1.1, on Derek's machine and on the Stanford cluster.
 - **Background jobs on Windows:** if Claude Code stops a background shell (for example under RAM
   pressure), the Python training process it started can keep running and still write its log.
   Check for the process before restarting a run.

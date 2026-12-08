@@ -1,0 +1,564 @@
+{
+  "model": "intents",
+  "fingerprint": "54afd23cf75a",
+  "experts": {
+    "lightgcn": "runs/lgcn_L3_d64",
+    "pinsage": "runs/pinsage_sweep/lr3e-4",
+    "graph_transformer": "runs/gt_d64_L2"
+  },
+  "expert_order": [
+    "lightgcn",
+    "pinsage",
+    "graph_transformer"
+  ],
+  "args": {
+    "lightgcn": "runs/lgcn_L3_d64",
+    "pinsage": "runs/pinsage_sweep/lr3e-4",
+    "graph_transformer": "runs/gt_d64_L2",
+    "processed_dir": "data/processed",
+    "grid_step": 0.25,
+    "no_split": false,
+    "fit_users": 4000,
+    "tune_users": 0,
+    "test_users": 0,
+    "batch_users": 100,
+    "device": "cpu",
+    "seed": 0,
+    "out": "runs/intents"
+  },
+  "n_fit_users": 4000,
+  "n_tune_users": 10552,
+  "n_test_users": 52963,
+  "modes": {
+    "balanced": {
+      "weights": [
+        0.0,
+        0.5,
+        0.5
+      ]
+    },
+    "familiar": {
+      "weights": [
+        0.0,
+        0.25,
+        0.75
+      ]
+    },
+    "discover": {
+      "weights": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "filter_continuation": true
+    },
+    "balanced_split": {
+      "weights_cont": [
+        0.0,
+        0.75,
+        0.25
+      ],
+      "weights_other": [
+        0.0,
+        0.5,
+        0.5
+      ]
+    },
+    "uniform": {
+      "weights": [
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333
+      ]
+    },
+    "uniform_filtered": {
+      "weights": [
+        0.3333333333333333,
+        0.3333333333333333,
+        0.3333333333333333
+      ],
+      "filter_continuation": true
+    },
+    "continuation_first": {
+      "heuristic": "continuation_first"
+    },
+    "balanced_bonus": {
+      "weights": [
+        0.0,
+        0.5,
+        0.5
+      ],
+      "bonus": 0.25
+    },
+    "expert:lightgcn": {
+      "weights": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "expert:pinsage": {
+      "weights": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "expert:graph_transformer": {
+      "weights": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "bonus_sweep_fit": {
+    "0.0": 0.14674270153045654,
+    "0.25": 0.1537262350320816,
+    "0.5": 0.1515396237373352,
+    "0.75": 0.14667481184005737,
+    "1.0": 0.14445015788078308,
+    "1.5": 0.14307793974876404,
+    "2.0": 0.14279378950595856,
+    "3.0": 0.14279378950595856
+  },
+  "continuation_history": {
+    "val": "train",
+    "test": "train + val"
+  },
+  "val_router_tune": {
+    "balanced": {
+      "recall_all": 0.14350464940071106,
+      "hit_all": 0.5368650555610657,
+      "recall_cont": 0.25331851840019226,
+      "hit_cont": 0.4572388231754303,
+      "recall_disc": 0.07477176189422607,
+      "hit_disc": 0.2750704884529114,
+      "cont_share": 0.4615807429871114,
+      "authors": 12.721284866333008,
+      "novelty": 0.08145861359413596,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.6163465386154462
+    },
+    "familiar": {
+      "recall_all": 0.12852990627288818,
+      "hit_all": 0.5108036398887634,
+      "recall_cont": 0.2670081853866577,
+      "hit_cont": 0.4868657886981964,
+      "recall_disc": 0.04961971938610077,
+      "hit_disc": 0.19774466753005981,
+      "cont_share": 0.6082827899924186,
+      "authors": 11.797100067138672,
+      "novelty": 0.11741870698427302,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.6391556622649059
+    },
+    "discover": {
+      "recall_all": 0.08205521106719971,
+      "hit_all": 0.38163381814956665,
+      "recall_cont": 0.0,
+      "hit_cont": 0.0,
+      "recall_disc": 0.12795862555503845,
+      "hit_disc": 0.40545710921287537,
+      "cont_share": 0.0,
+      "authors": 13.38580322265625,
+      "novelty": 0.05368876629368513,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.44577831132452983
+    },
+    "balanced_split": {
+      "recall_all": 0.14662714302539825,
+      "hit_all": 0.5329795479774475,
+      "recall_cont": 0.29804083704948425,
+      "hit_cont": 0.5029386878013611,
+      "recall_disc": 0.05864154174923897,
+      "hit_disc": 0.22593636810779572,
+      "cont_share": 0.6063021228203185,
+      "authors": 12.089177131652832,
+      "novelty": 0.07852860992664641,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.6211484593837535
+    },
+    "uniform": {
+      "recall_all": 0.13509823381900787,
+      "hit_all": 0.5161107182502747,
+      "recall_cont": 0.21011359989643097,
+      "hit_cont": 0.39654552936553955,
+      "recall_disc": 0.08514880388975143,
+      "hit_disc": 0.3067861497402191,
+      "cont_share": 0.40469579226686886,
+      "authors": 13.16347599029541,
+      "novelty": 0.05457771816158269,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.5141056422569028
+    },
+    "uniform_filtered": {
+      "recall_all": 0.0809323713183403,
+      "hit_all": 0.38125473260879517,
+      "recall_cont": 0.0,
+      "hit_cont": 0.0,
+      "recall_disc": 0.12583574652671814,
+      "hit_disc": 0.40505436062812805,
+      "cont_share": 0.0,
+      "authors": 13.464556694030762,
+      "novelty": 0.054247265311958476,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.4402761104441777
+    },
+    "continuation_first": {
+      "recall_all": 0.06806687265634537,
+      "hit_all": 0.2926459312438965,
+      "recall_cont": 0.211217999458313,
+      "hit_cont": 0.37039703130722046,
+      "recall_disc": 0.0,
+      "hit_disc": 0.0,
+      "cont_share": 0.9998531084154664,
+      "authors": 9.74478816986084,
+      "novelty": 0.021797073669511023,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.21358543417366946
+    },
+    "balanced_bonus": {
+      "recall_all": 0.15203312039375305,
+      "hit_all": 0.5510803461074829,
+      "recall_cont": 0.345644474029541,
+      "hit_cont": 0.5687897205352783,
+      "recall_disc": 0.04559560492634773,
+      "hit_disc": 0.17952074110507965,
+      "cont_share": 0.7259571645185747,
+      "authors": 11.811883926391602,
+      "novelty": 0.09243419520601848,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.6377551020408163
+    },
+    "expert:lightgcn": {
+      "recall_all": 0.09409461170434952,
+      "hit_all": 0.39329037070274353,
+      "recall_cont": 0.1226988434791565,
+      "hit_cont": 0.25740674138069153,
+      "recall_disc": 0.0732719898223877,
+      "hit_disc": 0.25936368107795715,
+      "cont_share": 0.3416556103108415,
+      "authors": 12.361542701721191,
+      "novelty": 0.05385854982077848,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.4881952781112445
+    },
+    "expert:pinsage": {
+      "recall_all": 0.1115228682756424,
+      "hit_all": 0.4309135675430298,
+      "recall_cont": 0.13769155740737915,
+      "hit_cont": 0.2725200951099396,
+      "recall_disc": 0.08595304936170578,
+      "hit_disc": 0.293495774269104,
+      "cont_share": 0.24339935557240333,
+      "authors": 12.553923606872559,
+      "novelty": 0.058094396421106684,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.5032012805122049
+    },
+    "expert:graph_transformer": {
+      "recall_all": 0.09503019601106644,
+      "hit_all": 0.41290751099586487,
+      "recall_cont": 0.22608248889446259,
+      "hit_cont": 0.4346887469291687,
+      "recall_disc": 0.023652290925383568,
+      "hit_disc": 0.10138944536447525,
+      "cont_share": 0.6959202047005307,
+      "authors": 10.44437026977539,
+      "novelty": 0.19677432679569506,
+      "n_users_with_cont_targets": 8337,
+      "n_users_with_disc_targets": 9932,
+      "coverage": 0.6992797118847539
+    }
+  },
+  "tradeoff_curve_val": [
+    {
+      "alpha": 0.0,
+      "weights": [
+        0.0,
+        0.25,
+        0.75
+      ],
+      "recall_all": 0.12852990627288818,
+      "recall_cont": 0.2670081853866577,
+      "recall_disc": 0.04961971938610077
+    },
+    {
+      "alpha": 0.1,
+      "weights": [
+        0.025,
+        0.275,
+        0.7000000000000001
+      ],
+      "recall_all": 0.13388513028621674,
+      "recall_cont": 0.26879966259002686,
+      "recall_disc": 0.055415231734514236
+    },
+    {
+      "alpha": 0.2,
+      "weights": [
+        0.05,
+        0.30000000000000004,
+        0.6500000000000001
+      ],
+      "recall_all": 0.1378241330385208,
+      "recall_cont": 0.2682378888130188,
+      "recall_disc": 0.060765352100133896
+    },
+    {
+      "alpha": 0.30000000000000004,
+      "weights": [
+        0.07500000000000001,
+        0.325,
+        0.5999999999999999
+      ],
+      "recall_all": 0.14089201390743256,
+      "recall_cont": 0.26352429389953613,
+      "recall_disc": 0.06666973233222961
+    },
+    {
+      "alpha": 0.4,
+      "weights": [
+        0.1,
+        0.35,
+        0.5499999999999999
+      ],
+      "recall_all": 0.14281895756721497,
+      "recall_cont": 0.2583477795124054,
+      "recall_disc": 0.07156195491552353
+    },
+    {
+      "alpha": 0.5,
+      "weights": [
+        0.125,
+        0.375,
+        0.5
+      ],
+      "recall_all": 0.14323092997074127,
+      "recall_cont": 0.2494845986366272,
+      "recall_disc": 0.07577040046453476
+    },
+    {
+      "alpha": 0.6000000000000001,
+      "weights": [
+        0.15000000000000002,
+        0.4,
+        0.44999999999999996
+      ],
+      "recall_all": 0.14360719919204712,
+      "recall_cont": 0.24212293326854706,
+      "recall_disc": 0.08046628534793854
+    },
+    {
+      "alpha": 0.7000000000000001,
+      "weights": [
+        0.17500000000000002,
+        0.42500000000000004,
+        0.39999999999999997
+      ],
+      "recall_all": 0.14285868406295776,
+      "recall_cont": 0.23351891338825226,
+      "recall_disc": 0.08381786197423935
+    },
+    {
+      "alpha": 0.8,
+      "weights": [
+        0.2,
+        0.45,
+        0.35
+      ],
+      "recall_all": 0.14180788397789001,
+      "recall_cont": 0.2243783175945282,
+      "recall_disc": 0.0867898166179657
+    },
+    {
+      "alpha": 0.9,
+      "weights": [
+        0.225,
+        0.475,
+        0.3
+      ],
+      "recall_all": 0.14000892639160156,
+      "recall_cont": 0.21406306326389313,
+      "recall_disc": 0.08912193775177002
+    },
+    {
+      "alpha": 1.0,
+      "weights": [
+        0.25,
+        0.5,
+        0.25
+      ],
+      "recall_all": 0.13786467909812927,
+      "recall_cont": 0.2032712697982788,
+      "recall_disc": 0.09140344709157944
+    }
+  ],
+  "test": {
+    "balanced": {
+      "recall_all": 0.08258824050426483,
+      "hit_all": 0.3792458772659302,
+      "recall_cont": 0.133141428232193,
+      "hit_cont": 0.27966657280921936,
+      "recall_disc": 0.05372818931937218,
+      "hit_disc": 0.20946477353572845,
+      "cont_share": 0.45342031229348784,
+      "authors": 12.911372184753418,
+      "novelty": 0.08018334394242417,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.7700080032012805
+    },
+    "familiar": {
+      "recall_all": 0.07871580123901367,
+      "hit_all": 0.37193891406059265,
+      "recall_cont": 0.15437652170658112,
+      "hit_cont": 0.3225625157356262,
+      "recall_disc": 0.03812287002801895,
+      "hit_disc": 0.15454545617103577,
+      "cont_share": 0.5995685667352681,
+      "authors": 11.966316223144531,
+      "novelty": 0.11666205060312004,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.7737094837935174
+    },
+    "discover": {
+      "recall_all": 0.05737578868865967,
+      "hit_all": 0.29779279232025146,
+      "recall_cont": 0.0,
+      "hit_cont": 0.0,
+      "recall_disc": 0.08827558904886246,
+      "hit_disc": 0.3103502690792084,
+      "cont_share": 0.0,
+      "authors": 13.351320266723633,
+      "novelty": 0.05457274140534951,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.6137454981992797
+    },
+    "balanced_split": {
+      "recall_all": 0.08375823497772217,
+      "hit_all": 0.37265637516975403,
+      "recall_cont": 0.16487179696559906,
+      "hit_cont": 0.3204785883426666,
+      "recall_disc": 0.041509728878736496,
+      "hit_disc": 0.16477765142917633,
+      "cont_share": 0.6116194324339633,
+      "authors": 12.310669898986816,
+      "novelty": 0.07698260634574977,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.7767106842737095
+    },
+    "uniform": {
+      "recall_all": 0.08201374113559723,
+      "hit_all": 0.3739214241504669,
+      "recall_cont": 0.1191876009106636,
+      "hit_cont": 0.25217756628990173,
+      "recall_disc": 0.05991834029555321,
+      "hit_disc": 0.22874853014945984,
+      "cont_share": 0.40515454184997074,
+      "authors": 13.270773887634277,
+      "novelty": 0.05390506564952888,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.6613645458183274
+    },
+    "uniform_filtered": {
+      "recall_all": 0.057760823518037796,
+      "hit_all": 0.30238091945648193,
+      "recall_cont": 0.0,
+      "hit_cont": 0.0,
+      "recall_disc": 0.08937762677669525,
+      "hit_disc": 0.3151318430900574,
+      "cont_share": 0.0,
+      "authors": 13.435662269592285,
+      "novelty": 0.05512372134937434,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.6052420968387355
+    },
+    "continuation_first": {
+      "recall_all": 0.05490997061133385,
+      "hit_all": 0.2539508640766144,
+      "recall_cont": 0.1709291934967041,
+      "hit_cont": 0.3149292767047882,
+      "recall_disc": 0.0,
+      "hit_disc": 0.0,
+      "cont_share": 0.9999112588033154,
+      "authors": 9.959915161132812,
+      "novelty": 0.02030154533113091,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.3197278911564626
+    },
+    "balanced_bonus": {
+      "recall_all": 0.08674372732639313,
+      "hit_all": 0.3884032368659973,
+      "recall_cont": 0.19374532997608185,
+      "hit_cont": 0.37463706731796265,
+      "recall_disc": 0.032208267599344254,
+      "hit_disc": 0.1303817331790924,
+      "cont_share": 0.7249362762683383,
+      "authors": 12.087325096130371,
+      "novelty": 0.09078224543610666,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.7820128051220488
+    },
+    "expert:lightgcn": {
+      "recall_all": 0.06677360832691193,
+      "hit_all": 0.3125200569629669,
+      "recall_cont": 0.08605307340621948,
+      "hit_cont": 0.18853610754013062,
+      "recall_disc": 0.054337285459041595,
+      "hit_disc": 0.20470286905765533,
+      "cont_share": 0.3506353492060495,
+      "authors": 12.411721229553223,
+      "novelty": 0.054507636538281216,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.6419567827130852
+    },
+    "expert:pinsage": {
+      "recall_all": 0.06397969275712967,
+      "hit_all": 0.29866132140159607,
+      "recall_cont": 0.07152914255857468,
+      "hit_cont": 0.15676219761371613,
+      "recall_disc": 0.05719039961695671,
+      "hit_disc": 0.21265250444412231,
+      "cont_share": 0.24783905745520457,
+      "authors": 12.629495620727539,
+      "novelty": 0.05828246279550855,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.6763705482192878
+    },
+    "expert:graph_transformer": {
+      "recall_all": 0.06399963796138763,
+      "hit_all": 0.31361517310142517,
+      "recall_cont": 0.14583151042461395,
+      "hit_cont": 0.31022292375564575,
+      "recall_disc": 0.020727010443806648,
+      "hit_disc": 0.08541912585496902,
+      "cont_share": 0.6876366520023414,
+      "authors": 10.574911117553711,
+      "novelty": 0.19620150662155844,
+      "n_users_with_cont_targets": 42708,
+      "n_users_with_disc_targets": 50820,
+      "coverage": 0.8016206482593037
+    }
+  }
+}

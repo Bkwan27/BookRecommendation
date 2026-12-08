@@ -14,3 +14,11 @@ runs/*/scores/*.npy
 runs/*/scores/*.npz
 runs/moe_scores/*.npy
 runs/moe_scores/*.npz
+runs/moe_scores_colab/*.npy
+runs/moe_scores_colab/*.npz
+runs/pyg_scores/*.npy
+runs/repro/moe_scores/*.npy
+runs/repro/moe_scores/*.npz
+
+# results archive written by the notebook (section 14)
+colab_results.zip

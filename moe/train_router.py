@@ -25,7 +25,7 @@ import torch
 from common.losses import LossConfig, shared_objective
 from common.metrics import users_with_targets
 from common.negatives import corated_neighbors
-from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
+from common.process import load_item_features, load_processed
 from common.val_split import load_val_roles
 from .candidates import RouterData, build_router_data, expert_z_all
 from .evaluate import evaluate_methods
@@ -81,8 +81,8 @@ def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
     a("--lightgcn", help="LightGCN run dir"); a("--pinsage", help="PinSAGE run dir")
-    a("--graph-transformer", help="graph-transformer run dir")
-    a("--processed-dir", default=str(DEFAULT_PROCESSED))
+    a("--graph-transformer", help="graph-transformer run dir"); a("--ease", help="EASE run dir (moe.ease)")
+    a("--processed-dir", default="data/processed")
     a("--n-random", type=int, default=64); a("--n-hard", type=int, default=32)
     a("--hard-rank", type=int, nargs=2, default=[10, 100])
     a("--epochs", type=int, default=30); a("--batch-users", type=int, default=512)
@@ -97,13 +97,16 @@ def parse_args(argv=None):
     a("--device", default="cuda" if torch.cuda.is_available() else "cpu", help="device for the experts")
     a("--seed", type=int, default=0)
     a("--out", default="runs/moe")
+    a("--eval-tune-all", action="store_true",
+      help="after test, also evaluate every method on ALL router_tune users (analysis only, nothing is "
+           "selected on it) and write <out>/val_router_tune.json")
     return p.parse_args(argv)
 
 
 def main(argv=None):
     args = parse_args(argv)
     runs = {k: v for k, v in (("lightgcn", args.lightgcn), ("pinsage", args.pinsage),
-                              ("graph_transformer", args.graph_transformer)) if v}
+                              ("graph_transformer", args.graph_transformer), ("ease", args.ease)) if v}
     if not runs:
         raise SystemExit("pass at least one expert run dir (--lightgcn / --pinsage / --graph-transformer)")
     torch.manual_seed(args.seed)
@@ -167,6 +170,18 @@ def main(argv=None):
         print(f"test {m:28s} R@20={r['recall@20']:.4f} N@20={r['ndcg@20']:.4f}")
     print(f"test oracle (best expert per user) R@20={test['oracle_best_expert_per_user']['recall@20']:.4f}")
     print(f"wrote {out / 'results.json'}")
+    if args.eval_tune_all:
+        # Analysis only: the routers already chose their epochs on `tune_users` (a capped subset).
+        all_tune = users_with_targets(data["val"], roles["router_tune"])
+        val = evaluate_methods(experts, trained, data, "val", all_tune, batch_users=args.eval_batch)
+        note = (f"moe.evaluate.evaluate_methods on all {len(all_tune):,} router_tune users, split 'val', with "
+                f"the routers trained by this run. Analysis only: nothing was selected on it. The routers "
+                f"chose their epochs on a {len(tune_users):,}-user subset of these users.")
+        (out / "val_router_tune.json").write_text(json.dumps(
+            {"note": note, "split": "val", "users": "router_tune (all)", **val}, indent=2))
+        for m, r in val["methods"].items():
+            print(f"val (all router_tune) {m:28s} R@20={r['recall@20']:.4f}")
+        print(f"wrote {out / 'val_router_tune.json'}")
 
 
 if __name__ == "__main__":

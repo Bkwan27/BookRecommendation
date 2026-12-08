@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from common.process import DEFAULT_PROCESSED, load_processed
+from common.process import load_processed
 from common.val_split import load_val_roles
 from .data import from_processed
 from .evaluate import baselines, evaluate
@@ -40,7 +40,7 @@ def pick_device(name: str) -> torch.device:
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
-    a("--processed-dir", default=str(DEFAULT_PROCESSED), help="output of `python -m common.process`")
+    a("--processed-dir", default="data/processed", help="output of `python -m common.process`")
     a("--seed", type=int, default=0)
     a("--epochs", type=int, default=25)
     a("--batch-size", type=int, default=256)
