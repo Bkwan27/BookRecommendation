@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from common.process import DEFAULT_PROCESSED, load_processed
+from common.process import load_processed
 from common.val_split import load_val_roles
 from .data import from_processed
 from .evaluate import baselines, evaluate

@@ -182,23 +182,33 @@ The experts' expensive scoring runs once per user batch. On CPU the graph transf
 
 An add-on to the router, not a replacement. `moe.train_router` answers "what's the best list overall?". `moe.intents` lets the user say what they want and routes to the experts that are good at it.
 
-**Why:** on val users, which expert wins depends on the *book*, not the user. The graph transformer wins on books that continue the user's library (same author or same series as a train book): it puts 32% of liked same-series books in the top 20, against 15–23% for the others. PinSAGE and LightGCN win on new-author books, where the graph transformer gets 2%. Per-user traits (activity, popularity of what they read, genre spread) don't predict the winner, which is why routers built on user statistics lose to the plain average.
+**Why:** which expert wins depends on the *book*, not the reader. On test (`expert:*` rows of `runs/intents/results.json`), the graph transformer puts 14.6% of liked **continuation** books (same author or series as the reader's history) in the top 20, against 7.2–8.6% for PinSAGE and LightGCN. On **discovery** books it gets 2.1%, against 5.4–5.7%. Per-reader traits (activity, popularity of what they read, genre spread) don't predict the winner. That's why our first router (`moe.train_router`), built mostly on reader statistics, loses to the plain average, while #8's score router, which adds EASE and starts from tuned weights, beats it (test 0.0979 vs. 0.0820).
 
 | Mode | User says | Selection objective (on `router_fit`) | Extra rule |
 |---|---|---|---|
 | `balanced` | no preference | Recall@20 on all liked held-out books | |
-| `balanced_split` | no preference | the same, with separate weights for continuation books and for the rest | |
+| `balanced_bonus` | no preference / "more like my library" | `balanced` weights + β for continuation books, β chosen for overall Recall@20 | |
+| `balanced_split` | no preference | separate weights for continuation books and for the rest | |
 | `familiar` | "more like my library" | Recall@20 on **continuation** books | |
 | `discover` | "something new" | Recall@20 on **discovery** books | continuation books are filtered out |
 | `uniform` | baseline | plain average | |
+| `uniform_filtered` | baseline for `discover` | plain average | continuation books are filtered out |
+| `continuation_first` | baseline for `familiar` | none (no learning): same author / series first by popularity, then the rest | |
+| `expert:<name>` | reference | each expert alone | |
 
-Each mode is a fixed weighting of the frozen experts. Weights come from a simplex grid (`--grid-step`, default 0.25), selected on `router_fit` users, checked on `router_tune` users, and test is evaluated once (invariants 11–13).
+Each mode is a fixed weighting of the frozen experts. Weights come from a simplex grid (`--grid-step`, default 0.25), selected on `router_fit` users, checked on `router_tune` users, and test is evaluated once (invariants 11–13). "Continuation" uses the reader's history: train books for val, train + val books for test and serving.
 
 Each mode is reported on its own target type, plus metrics that need no targets (so they aren't sparse):
 - `cont_share`: share of continuation books in the top 20;
 - `authors`: distinct authors in the top 20;
 - `novelty`: mean popularity percentile, where 0 = most popular;
 - `coverage`: share of the catalogue recommended to anyone.
+
+**Results** (test Recall@20 on all liked / continuation / discovery books, 3 experts):
+- **`balanced_bonus`** (β = 0.25) is the best overall, 0.0867 vs. 0.0820 for the plain average, and the best on continuation books (0.194).
+- **`familiar`'s tuned weights lose to the no-learning rule** on continuation books on test (0.154 vs. 0.171), even though they won on val. Use `balanced_bonus` for "more like my library".
+- **`discover`'s gain is the filter, not the weights:** `uniform_filtered` gets the same discovery recall (0.089 vs. 0.088). "Something new" = plain average + filter.
+- The no-learning `continuation_first` rule gets 0.055 overall, 38% above popularity (0.040) and 17–22% below each graph expert alone.
 
 `tradeoff_val.png` plots continuation recall against discovery recall as the weights slide from `familiar` to `discover`.
 
@@ -380,7 +390,7 @@ The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run th
 
 ## The PyG Colab notebook (`notebooks/book_recommendation_pyg.ipynb`)
 
-The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, with a comment on every step. Open it in Colab with a GPU runtime and run all cells. It clones this repo, installs `torch_geometric` and uses the shared `common/` and `moe/` code.
+The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, with a comment on every step. Open it in Colab with a GPU runtime and run all cells: [open in Colab](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb) (works once the notebook is on `main`). It clones the branch set in §1 (`bkwan/colab-pyg` until the PRs merge, then `main`), installs `torch_geometric==2.8.1` (the tested version) and uses the shared `common/` and `moe/` code.
 
 | § | What | PyG |
 |---|---|---|
@@ -388,10 +398,10 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 | 5 | LightGCN expert | `torch_geometric.nn.models.LightGCN` |
 | 6 | heterogeneous GraphSAGE with book content (PinSAGE-style) | `SAGEConv`, `to_hetero` |
 | 7 | graph transformer, attention with the star rating as an edge feature | `TransformerConv`, `HeteroConv` |
-| 8 | uniform average + MoE router | via `moe/` |
+| 8 | EASE as a fourth expert, uniform average, tuned blend, MoE router; pointer to #8's reported method | via `moe/` |
 | 9 | score-matrix router over the PyG experts + EASE + RP3β + popularity (the pipeline with the best Recall@20) | via `moe/train_score_router.py`, `moe/score_ease.py`, `moe/score_rp3beta.py`; checks that EASE/RP3β's train matrix equals the `HeteroData` edges |
-| 10 | intent modes (balanced / familiar / discover) on top of the router | via `moe/intents.py` |
-| 11 | "why this book?" explanations of LightGCN recommendations | `torch_geometric.explain`, `GNNExplainer` |
+| 10 | intent modes (balanced / familiar / discover) next to their baselines (uniform + filter, continuation first, tuned blend + bonus) | via `moe/intents.py` |
+| 11 | "why this book?": LightGCN's own top pick explained on the full graph | `torch_geometric.explain`, `GNNExplainer` |
 | 13 | optional (`REPRODUCE_REPORTED = True`): download the `checkpoints-v1` experts, check their SHA-256, rescore them and retrain the reported `ease_pop_list` router (test Recall@20 0.0979) | via `moe/score_experts.py` |
 
 - **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
@@ -399,7 +409,8 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 - **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. With RP3β it holds six matrices on the GPU (about 12 GB of a T4's 15 GB); `USE_RP3BETA = False` gives the reported five-expert config. Its expert-alone test numbers are printed next to §5–7's as a cross-check.
 - **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute, with all outputs in a temporary directory instead of `runs/` (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
 - **Overrides:** `NB_OVERRIDES='{"epochs": 1, "max_steps_per_epoch": 10}'` shortens training for a real-data check.
-- **Two caveats:**
+- **Graph transformer memory:** full-graph attention over all 4.77M train ratings needs ~29 GB, more than a T4. The notebook passes messages over each reader's 30 most recent ratings and keeps half of those edges per training step (DropEdge). `LinkNeighborLoader` would need the compiled `pyg-lib` / `torch-sparse` extensions.
+- **Caveats:**
   - The PyG graph transformer is a two-tower model, unlike `graphtransformer/`, whose candidate book attends over the reader's library.
   - The PyG experts are trained in the notebook, so their numbers will differ from the `checkpoints-v1` experts.
 

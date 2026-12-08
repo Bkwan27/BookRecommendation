@@ -17,6 +17,7 @@ EXPERTS = [  # name, what it looks at, params, config, colour
     ("LightGCN", "collaborative filtering<br/>ID embeddings smoothed over the graph", "4.05M", "d=64, 3 layers", "#4C72B0"),
     ("PinSAGE", "book content + random-walk neighbours<br/>(tags, author, series, year)", "1.84M", "d=128, 2 layers", "#55A868"),
     ("Graph transformer", "attention over the reader's library<br/>star rating + recency on each edge", "1.03M", "d=64, 2 layers", "#C44E52"),
+    ("EASE (not a GNN)", "closed-form item–item model<br/>one 10k × 10k matrix inverse", "100M", "λ = 300", "#8172B3"),
 ]
 
 
@@ -36,7 +37,7 @@ def build_dot() -> str:
     L.append('  split ' + node(['<b>shared pipeline</b>', 'per-reader time split 80/10/10',
                                 'leak-free book features', 'fingerprint 54afd23cf75a'], "#F2F2F2") + ';')
     L.append('  ugraph ' + node(['<b>user–book graph</b>', 'train ratings as edges', 'stars on edges'], "#EAEAF2") + ';')
-    L.append('  subgraph cluster_experts { label=<<b>three frozen graph experts</b>>; fontsize=13; '
+    L.append('  subgraph cluster_experts { label=<<b>frozen experts</b>>; fontsize=13; '
              'style="rounded,dashed"; color="#999999";')
     for i, (name, what, params, cfg, col) in enumerate(EXPERTS):
         L.append(f'    e{i} ' + node([f'<font color="white"><b>{name}</b></font>',
@@ -44,8 +45,8 @@ def build_dot() -> str:
                                        f'<font color="white"><b>{params} params · {cfg}</b></font>'], col) + ';')
     L.append('  }')
     L.append('  z ' + node(['<b>standardise</b>', 'z-score each expert', 'per reader'], "#FFF7E6") + ';')
-    L.append('  router ' + node(['<b>MoE router</b>', 'g(u,v) = softmax(MLP(φ))', '14 features · 5.3k params',
-                                 'trained for overall Recall@20'], "#FFE8CC") + ';')
+    L.append('  router ' + node(['<b>MoE router</b>', 'g(u,v) = softmax(MLP(φ))', 'best overall Recall@20',
+                                 'team (#8): test R@20 0.098'], "#FFE8CC") + ';')
     L.append('  subgraph cluster_modes { label=<<b>intent modes (add-on)</b>>; fontsize=13; '
              'style="rounded,dashed"; color="#999999";')
     L.append('    fam ' + node(['<b>familiar</b>', '"more like my library"', 'leans on graph transformer'], "#FDE2E2") + ';')
@@ -53,8 +54,8 @@ def build_dot() -> str:
     L.append('    bal ' + node(['<b>balanced</b>', 'no preference'], "#E6ECF5") + ';')
     L.append('  }')
     L.append('  out ' + node(['<b>top-20 books</b>', '+ predicted stars', '+ "because you read…"'], "#F2F2F2") + ';')
-    L += ['  data -> split -> ugraph;'] + [f'  ugraph -> e{i};' for i in range(3)]
-    L += [f'  e{i} -> z;' for i in range(3)]
+    L += ['  data -> split -> ugraph;'] + [f'  ugraph -> e{i};' for i in range(len(EXPERTS))]
+    L += [f'  e{i} -> z;' for i in range(len(EXPERTS))]
     L += ['  z -> router;', '  z -> fam;', '  z -> disc;', '  z -> bal;',
           '  router -> out;', '  fam -> out;', '  disc -> out;', '  bal -> out;', '}']
     return "\n".join(L)

@@ -1,0 +1,120 @@
+{
+  "model": "ease",
+  "fingerprint": "54afd23cf75a",
+  "select_role": "expert_select",
+  "n_select_users": 10552,
+  "variant": "pos",
+  "lam": 300.0,
+  "sweep": [
+    {
+      "variant": "all",
+      "lam": 300.0,
+      "recall@20": 0.1112,
+      "ndcg@20": null,
+      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+    },
+    {
+      "variant": "all",
+      "lam": 1000.0,
+      "recall@20": 0.1103,
+      "ndcg@20": null,
+      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+    },
+    {
+      "variant": "all",
+      "lam": 3000.0,
+      "recall@20": 0.1062,
+      "ndcg@20": null,
+      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+    },
+    {
+      "variant": "all",
+      "lam": 10000.0,
+      "recall@20": 0.0985,
+      "ndcg@20": null,
+      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+    },
+    {
+      "variant": "pos",
+      "lam": 30.0,
+      "recall@20": 0.12473919987678528,
+      "ndcg@20": 0.09384965161220696
+    },
+    {
+      "variant": "pos",
+      "lam": 100.0,
+      "recall@20": 0.1289946287870407,
+      "ndcg@20": 0.09650651885317199
+    },
+    {
+      "variant": "pos",
+      "lam": 300.0,
+      "recall@20": 0.13089148700237274,
+      "ndcg@20": 0.09762613043205642
+    },
+    {
+      "variant": "pos",
+      "lam": 1000.0,
+      "recall@20": 0.12863989174365997,
+      "ndcg@20": 0.09553924239620207
+    },
+    {
+      "variant": "pos",
+      "lam": 3000.0,
+      "recall@20": 0.1208,
+      "ndcg@20": null,
+      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+    },
+    {
+      "variant": "pos",
+      "lam": 10000.0,
+      "recall@20": 0.1073,
+      "ndcg@20": null,
+      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+    }
+  ],
+  "val_select": {
+    "recall@10": 0.0788077563047409,
+    "precision@10": 0.05609363317489624,
+    "ndcg@10": 0.07394297683685784,
+    "hit@10": 0.3834344148635864,
+    "recall@20": 0.13089148700237274,
+    "precision@20": 0.04762130603194237,
+    "ndcg@20": 0.09762613043205642,
+    "hit@20": 0.5327900052070618,
+    "recall@50": 0.23736466467380524,
+    "precision@50": 0.035191427916288376,
+    "ndcg@50": 0.1382729382736661,
+    "hit@50": 0.7373009920120239,
+    "n_users": 10552
+  },
+  "test": {
+    "recall@10": 0.045246366411447525,
+    "precision@10": 0.0323905386030674,
+    "ndcg@10": 0.04213739176667205,
+    "hit@10": 0.24620962142944336,
+    "recall@20": 0.0793636292219162,
+    "precision@20": 0.028801241889595985,
+    "ndcg@20": 0.05761776123360886,
+    "hit@20": 0.38255009055137634,
+    "recall@50": 0.15567491948604584,
+    "precision@50": 0.023086683824658394,
+    "ndcg@50": 0.08669768741122184,
+    "hit@50": 0.6004191637039185,
+    "n_users": 52963
+  },
+  "adapted_from": "moe/score_ease.py (#8, Bryan)",
+  "args": {
+    "processed_dir": "data/processed",
+    "out": "runs/ease",
+    "lams": [
+      30.0,
+      100.0,
+      300.0,
+      1000.0
+    ],
+    "variants": [
+      "pos"
+    ]
+  }
+}

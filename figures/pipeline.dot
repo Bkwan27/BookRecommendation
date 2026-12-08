@@ -5,13 +5,14 @@ digraph G {
   data [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#F2F2F2" color="#333333" style="rounded"><tr><td align="center"><b>goodbooks-10k</b></td></tr><tr><td align="center">53k readers · 10k books</td></tr><tr><td align="center">6M ratings (1–5★)</td></tr></table>>];
   split [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#F2F2F2" color="#333333" style="rounded"><tr><td align="center"><b>shared pipeline</b></td></tr><tr><td align="center">per-reader time split 80/10/10</td></tr><tr><td align="center">leak-free book features</td></tr><tr><td align="center">fingerprint 54afd23cf75a</td></tr></table>>];
   ugraph [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#EAEAF2" color="#333333" style="rounded"><tr><td align="center"><b>user–book graph</b></td></tr><tr><td align="center">train ratings as edges</td></tr><tr><td align="center">stars on edges</td></tr></table>>];
-  subgraph cluster_experts { label=<<b>three frozen graph experts</b>>; fontsize=13; style="rounded,dashed"; color="#999999";
+  subgraph cluster_experts { label=<<b>frozen experts</b>>; fontsize=13; style="rounded,dashed"; color="#999999";
     e0 [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#4C72B0" color="#333333" style="rounded"><tr><td align="center"><font color="white"><b>LightGCN</b></font></td></tr><tr><td align="center"><font color="white" point-size="10">collaborative filtering<br/>ID embeddings smoothed over the graph</font></td></tr><tr><td align="center"><font color="white"><b>4.05M params · d=64, 3 layers</b></font></td></tr></table>>];
     e1 [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#55A868" color="#333333" style="rounded"><tr><td align="center"><font color="white"><b>PinSAGE</b></font></td></tr><tr><td align="center"><font color="white" point-size="10">book content + random-walk neighbours<br/>(tags, author, series, year)</font></td></tr><tr><td align="center"><font color="white"><b>1.84M params · d=128, 2 layers</b></font></td></tr></table>>];
     e2 [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#C44E52" color="#333333" style="rounded"><tr><td align="center"><font color="white"><b>Graph transformer</b></font></td></tr><tr><td align="center"><font color="white" point-size="10">attention over the reader's library<br/>star rating + recency on each edge</font></td></tr><tr><td align="center"><font color="white"><b>1.03M params · d=64, 2 layers</b></font></td></tr></table>>];
+    e3 [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#8172B3" color="#333333" style="rounded"><tr><td align="center"><font color="white"><b>EASE (not a GNN)</b></font></td></tr><tr><td align="center"><font color="white" point-size="10">closed-form item–item model<br/>one 10k × 10k matrix inverse</font></td></tr><tr><td align="center"><font color="white"><b>100M params · λ = 300</b></font></td></tr></table>>];
   }
   z [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#FFF7E6" color="#333333" style="rounded"><tr><td align="center"><b>standardise</b></td></tr><tr><td align="center">z-score each expert</td></tr><tr><td align="center">per reader</td></tr></table>>];
-  router [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#FFE8CC" color="#333333" style="rounded"><tr><td align="center"><b>MoE router</b></td></tr><tr><td align="center">g(u,v) = softmax(MLP(φ))</td></tr><tr><td align="center">14 features · 5.3k params</td></tr><tr><td align="center">trained for overall Recall@20</td></tr></table>>];
+  router [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#FFE8CC" color="#333333" style="rounded"><tr><td align="center"><b>MoE router</b></td></tr><tr><td align="center">g(u,v) = softmax(MLP(φ))</td></tr><tr><td align="center">best overall Recall@20</td></tr><tr><td align="center">team (#8): test R@20 0.098</td></tr></table>>];
   subgraph cluster_modes { label=<<b>intent modes (add-on)</b>>; fontsize=13; style="rounded,dashed"; color="#999999";
     fam [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#FDE2E2" color="#333333" style="rounded"><tr><td align="center"><b>familiar</b></td></tr><tr><td align="center">"more like my library"</td></tr><tr><td align="center">leans on graph transformer</td></tr></table>>];
     disc [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#E2F0E2" color="#333333" style="rounded"><tr><td align="center"><b>discover</b></td></tr><tr><td align="center">"something new"</td></tr><tr><td align="center">leans on PinSAGE</td></tr><tr><td align="center">no same author/series</td></tr></table>>];
@@ -22,9 +23,11 @@ digraph G {
   ugraph -> e0;
   ugraph -> e1;
   ugraph -> e2;
+  ugraph -> e3;
   e0 -> z;
   e1 -> z;
   e2 -> z;
+  e3 -> z;
   z -> router;
   z -> fam;
   z -> disc;

@@ -37,7 +37,7 @@ import scipy.sparse as sp
 import torch
 
 from common.metrics import per_user_metrics
-from common.process import DEFAULT_PROCESSED, load_item_features, load_processed
+from common.process import load_item_features, load_processed
 from common.val_split import load_val_roles
 from .candidates import expert_z_all
 from .experts import load_experts
@@ -48,17 +48,21 @@ NEG_INF = -float("inf")
 
 # ------------------------------------------------------------------ book / user structure (train only)
 class Continuation:
-    """For each user, which books share a primary author or a series with the user's TRAIN books.
+    """For each user, which books share a primary author or a series with the user's history.
+    History = TRAIN books for val evaluation; TRAIN + VAL books for test evaluation and serving
+    (at test time the val books are already read: they are in seen_before_test).
     Code 0 (rare / unknown author or no series) never counts as shared."""
 
-    def __init__(self, data: dict, feats: dict):
-        tr = data["train_all"]
+    def __init__(self, data: dict, feats: dict, include_val: bool = False):
+        rows = [data["train_all"]] + ([data["val_rows"]] if include_val else [])
+        user = np.concatenate([r["user"] for r in rows])
+        item = np.concatenate([r["item"] for r in rows])
         self.n_items = data["n_items"]
         self.author = np.asarray(feats["author"], np.int64)
         self.series = np.asarray(feats["series"], np.int64)
-        order = np.argsort(tr["user"], kind="stable")
-        self.items = tr["item"][order]
-        self.ptr = np.concatenate([[0], np.cumsum(np.bincount(tr["user"], minlength=data["n_users"]))])
+        order = np.argsort(user, kind="stable")
+        self.items = item[order]
+        self.ptr = np.concatenate([[0], np.cumsum(np.bincount(user, minlength=data["n_users"]))])
 
     def mask(self, users) -> torch.Tensor:
         """[B, n_items] bool."""
@@ -108,8 +112,11 @@ class IntentScorer:
 
     def __init__(self, experts, data: dict, feats: dict, batch_users: int = 100):
         self.experts, self.data, self.batch = experts, data, batch_users
-        self.cont = Continuation(data, feats)
+        self.cont = {"val": Continuation(data, feats), "test": Continuation(data, feats, include_val=True)}
+        self.author = self.cont["val"].author
         self.E = len(experts)
+        pos = np.asarray(data["train"].sum(0)).ravel()
+        self.pop = torch.as_tensor(np.log1p(pos) / np.log1p(pos).max(), dtype=torch.float32)   # in [0, 1]
 
     def batches(self, users, split: str):
         excl, target = self.data[f"seen_before_{split}"], self.data[split]
@@ -118,10 +125,38 @@ class IntentScorer:
             z = expert_z_all(self.experts, b, excl[b])                  # [B, I, E], masked = -inf
             fin = torch.isfinite(z[..., 0])
             zf = torch.where(torch.isfinite(z), z, torch.zeros_like(z))
-            cmask = self.cont.mask(b)
+            cmask = self.cont[split].mask(b)
             t_all = target[b]
-            t_c, t_d = self.cont.split_targets(t_all, cmask)
+            t_c, t_d = Continuation.split_targets(t_all, cmask)
             yield b, zf, fin, cmask, excl[b], t_all, t_c, t_d
+
+    def score(self, spec: dict, zf, fin, cmask) -> torch.Tensor:
+        """Scores for one mode spec:
+           {"weights": w}                         weighted sum of standardised expert scores
+           {"weights_cont": w1, "weights_other": w0}   separate weights for continuation books
+           {"weights": w, "bonus": beta}          + beta for continuation books (explicit bonus)
+           {"heuristic": "continuation_first"}    continuation books by popularity, then the rest
+           optional "filter_continuation": True   continuation books removed"""
+        if spec.get("heuristic") == "continuation_first":
+            sc = self.pop[None].expand(len(cmask), -1) + 10.0 * cmask.float()
+        elif "weights" in spec:
+            sc = mix(zf, spec["weights"]) + spec.get("bonus", 0.0) * cmask.float()
+        else:
+            sc = torch.where(cmask, mix(zf, spec["weights_cont"]), mix(zf, spec["weights_other"]))
+        sc = sc.masked_fill(~fin, NEG_INF)
+        if spec.get("filter_continuation"):
+            sc = sc.masked_fill(cmask, NEG_INF)
+        return sc
+
+    def bonus_pass(self, users, split: str, w, betas, log=print):
+        """Per-user Recall@20 (all targets) of `w` + beta * continuation, for every beta."""
+        out, pos = np.full((len(users), len(betas)), np.nan, np.float32), 0
+        for b, zf, fin, cmask, ex, t_all, t_c, t_d in self.batches(users, split):
+            for k, beta in enumerate(betas):
+                out[pos:pos + len(b), k] = _recall_rows(self.score({"weights": w, "bonus": beta}, zf, fin, cmask),
+                                                        t_all, ex)[0]
+            pos += len(b)
+        return out
 
     def grid_pass(self, users, split: str, grid, pair_grid: bool = True, log=print):
         """Per-user Recall@20 for every weighting and objective:
@@ -157,18 +192,11 @@ class IntentScorer:
         acc = {m: {k: [] for k in ("recall_all", "hit_all", "recall_cont", "hit_cont", "recall_disc", "hit_disc",
                                    "cont_share", "authors", "novelty")} for m in names}
         covered = {m: np.zeros(self.data["n_items"], bool) for m in names}
-        author = self.cont.author
+        author = self.author
         for b, zf, fin, cmask, ex, t_all, t_c, t_d in self.batches(users, split):
             for m in names:
                 if m in modes:
-                    spec = modes[m]
-                    if "weights" in spec:
-                        sc = mix(zf, spec["weights"])
-                    else:
-                        sc = torch.where(cmask, mix(zf, spec["weights_cont"]), mix(zf, spec["weights_other"]))
-                    sc = sc.masked_fill(~fin, NEG_INF)
-                    if spec.get("filter_continuation"):
-                        sc = sc.masked_fill(cmask, NEG_INF)
+                    sc = self.score(modes[m], zf, fin, cmask)
                 else:
                     sc = extra_scorers[m](b, zf, fin).masked_fill(~fin, NEG_INF)
                 for key, tg in (("all", t_all), ("cont", t_c), ("disc", t_d)):
@@ -204,8 +232,14 @@ def choose(per_user: np.ndarray) -> int:
     return int(np.nanargmax(np.nanmean(per_user, 0)))
 
 
-def select_modes(fit: dict, grid) -> dict:
-    """Pick each mode's weights on router_fit users."""
+BETAS = (0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
+
+
+def select_modes(fit: dict, grid, expert_names=None, bonus_fit=None) -> dict:
+    """Pick each mode's weights on router_fit users. Also returns the baselines each mode must beat:
+    uniform_filtered (is discover's gain the weights or the filter?), continuation_first (does
+    familiar beat "same author / series first, by popularity"?), and each expert alone.
+    bonus_fit: (betas, per-user recall [n, len(betas)]) for balanced + beta * continuation."""
     modes = {
         "balanced": {"weights": grid[choose(fit["all"])]},
         "familiar": {"weights": grid[choose(fit["cont"])]},
@@ -215,7 +249,16 @@ def select_modes(fit: dict, grid) -> dict:
         K = len(grid)
         k = int(np.nanargmax(np.nanmean(fit["split"].reshape(len(fit["split"]), K * K), 0)))
         modes["balanced_split"] = {"weights_cont": grid[k // K], "weights_other": grid[k % K]}
-    modes["uniform"] = {"weights": tuple([1.0 / len(grid[0])] * len(grid[0]))}
+    E = len(grid[0])
+    uni = tuple([1.0 / E] * E)
+    modes["uniform"] = {"weights": uni}
+    modes["uniform_filtered"] = {"weights": uni, "filter_continuation": True}
+    modes["continuation_first"] = {"heuristic": "continuation_first"}
+    if bonus_fit is not None:
+        betas, rec = bonus_fit
+        modes["balanced_bonus"] = {"weights": modes["balanced"]["weights"], "bonus": float(betas[choose(rec)])}
+    for k, n in enumerate(expert_names or []):
+        modes[f"expert:{n}"] = {"weights": tuple(1.0 if j == k else 0.0 for j in range(E))}
     return modes
 
 
@@ -233,7 +276,8 @@ def tradeoff_curve(scorer: IntentScorer, users, split: str, w_fam, w_disc, alpha
 
 
 class IntentRecommender:
-    """Serving API: top-k books for users in a given mode, from TRAIN history only.
+    """Serving API: top-k books for users in a given mode. History = train + val books (everything
+    the user has rated before the test period).
 
         rec = IntentRecommender(experts, data, feats, modes)      # modes from select_modes / results.json
         rec.recommend(np.array([42]), "discover", k=10)          # -> [[book ids]]
@@ -250,14 +294,8 @@ class IntentRecommender:
         z = expert_z_all(self.scorer.experts, users, self.data["seen_before_test"][users])
         fin = torch.isfinite(z[..., 0])
         zf = torch.where(torch.isfinite(z), z, torch.zeros_like(z))
-        cmask = self.scorer.cont.mask(users)
-        if "weights" in spec:
-            sc = mix(zf, spec["weights"])
-        else:
-            sc = torch.where(cmask, mix(zf, spec["weights_cont"]), mix(zf, spec["weights_other"]))
-        sc = sc.masked_fill(~fin, NEG_INF)
-        if spec.get("filter_continuation"):
-            sc = sc.masked_fill(cmask, NEG_INF)
+        cmask = self.scorer.cont["test"].mask(users)      # history = train + val books
+        sc = self.scorer.score(spec, zf, fin, cmask)
         vals, top = torch.topk(sc, k, dim=1)
         return np.where(torch.isfinite(vals).numpy(), top.numpy(), -1)   # -1: fewer than k eligible books
 
@@ -270,10 +308,15 @@ def plot_tradeoff(curve, modes_val, path):
     fig, ax = plt.subplots(figsize=(5.2, 4.2))
     ax.plot([c["recall_cont"] for c in curve], [c["recall_disc"] for c in curve], "-o", ms=3, color="#4C72B0",
             label="familiar → discover weights")
-    for name, mk in (("familiar", "s"), ("discover", "^"), ("balanced", "o"), ("balanced_split", "D"), ("uniform", "x")):
+    for name, mk, lab in (("familiar", "s", "familiar"), ("balanced", "o", "balanced"),
+                          ("balanced_split", "D", "balanced_split"), ("uniform", "x", "uniform"),
+                          ("discover", "^", "discover (filtered: x = 0 by construction)"),
+                          ("uniform_filtered", "v", "uniform + filter (x = 0)")):
         if name in modes_val:
             m = modes_val[name]
-            ax.scatter(m["recall_cont"], m["recall_disc"], marker=mk, s=60, zorder=3, label=name)
+            filled = "filter" not in lab
+            ax.scatter(m["recall_cont"], m["recall_disc"], marker=mk, s=60, zorder=3, label=lab,
+                       facecolors=None if filled else "none", edgecolors=None if filled else "#333333")
     ax.set_xlabel("Recall@20 on continuation books (same author / series)")
     ax.set_ylabel("Recall@20 on discovery books")
     ax.set_title("Intent trade-off (router_tune val users)")
@@ -286,7 +329,7 @@ def plot_tradeoff(curve, modes_val, path):
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a = p.add_argument
-    a("--lightgcn"); a("--pinsage"); a("--graph-transformer")
+    a("--lightgcn"); a("--pinsage"); a("--graph-transformer"); a("--ease")
     a("--processed-dir", default="data/processed")
     a("--grid-step", type=float, default=0.25)
     a("--no-split", action="store_true", help="skip the two-group balanced_split search (K^2 weightings)")
@@ -303,7 +346,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     runs = {k: v for k, v in (("lightgcn", args.lightgcn), ("pinsage", args.pinsage),
-                              ("graph_transformer", args.graph_transformer)) if v}
+                              ("graph_transformer", args.graph_transformer), ("ease", args.ease)) if v}
     if len(runs) < 2:
         raise SystemExit("intent routing needs at least two experts")
     rng = np.random.default_rng(args.seed)
@@ -324,7 +367,9 @@ def main(argv=None):
     print(f"experts {names}; grid {len(grid)} weightings; fit {len(fit_u)} / tune {len(tune_u)} / test {len(test_u)} users")
 
     fit = scorer.grid_pass(fit_u, "val", grid, pair_grid=not args.no_split)
-    modes = select_modes(fit, grid)
+    w_bal = grid[choose(fit["all"])]
+    bonus = scorer.bonus_pass(fit_u, "val", w_bal, BETAS)          # beta for balanced + beta * continuation
+    modes = select_modes(fit, grid, expert_names=names, bonus_fit=(BETAS, bonus))
     val = scorer.evaluate_modes(tune_u, "val", modes, pop_pct)
     curve = tradeoff_curve(scorer, tune_u, "val", modes["familiar"]["weights"], modes["discover"]["weights"],
                            np.linspace(0, 1, 11))
@@ -335,8 +380,10 @@ def main(argv=None):
     spec = {m: {k: (list(v) if isinstance(v, tuple) else v) for k, v in s.items()} for m, s in modes.items()}
     res = {"model": "intents", "fingerprint": data["fingerprint"], "experts": runs, "expert_order": names,
            "args": vars(args), "n_fit_users": int(len(fit_u)), "n_tune_users": int(len(tune_u)),
-           "n_test_users": int(len(test_u)), "modes": spec, "val_router_tune": val, "tradeoff_curve_val": curve,
-           "test": test}
+           "n_test_users": int(len(test_u)), "modes": spec,
+           "bonus_sweep_fit": {str(b): float(np.nanmean(bonus[:, k])) for k, b in enumerate(BETAS)},
+           "continuation_history": {"val": "train", "test": "train + val"},
+           "val_router_tune": val, "tradeoff_curve_val": curve, "test": test}
     (out / "results.json").write_text(json.dumps(res, indent=2))
     plot_tradeoff(curve, val, out / "tradeoff_val.png")
     print("\nmode weights (" + ", ".join(names) + "):")

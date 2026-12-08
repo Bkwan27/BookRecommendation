@@ -140,6 +140,11 @@ class GraphTransformerExpert:
         return cls(model, from_processed(data), device, max_context=a["max_context"])
 
 
+def _ease_adapter():
+    from .ease import EASEExpert
+    return EASEExpert
+
+
 ADAPTERS = {"lightgcn": LightGCNExpert, "pinsage": PinSageExpert, "graph_transformer": GraphTransformerExpert}
 
 
@@ -147,4 +152,5 @@ def load_experts(runs: dict[str, str], data: dict | None = None, data_dir=DEFAUL
                  device="cpu") -> list:
     """runs: {"lightgcn": "runs/lgcn_...", "pinsage": "runs/pinsage", "graph_transformer": "runs/gt"}."""
     data = data or load_processed(data_dir)
-    return [ADAPTERS[name].from_run(path, data, data_dir, device) for name, path in runs.items()]
+    adapters = {**ADAPTERS, "ease": _ease_adapter()}
+    return [adapters[name].from_run(path, data, data_dir, device) for name, path in runs.items()]

@@ -1,0 +1,9 @@
+[   42s] X=pos lam=300 expert_select R@20=0.1309
+[   78s] X=pos lam=1000 expert_select R@20=0.1286
+[  115s] X=pos lam=3000 expert_select R@20=0.1208
+[  153s] X=pos lam=10000 expert_select R@20=0.1073
+[  190s] X=all lam=300 expert_select R@20=0.1112
+[  227s] X=all lam=1000 expert_select R@20=0.1103
+[  263s] X=all lam=3000 expert_select R@20=0.1062
+[  300s] X=all lam=10000 expert_select R@20=0.0985
+best X=pos lam=300 | expert_select R@20 0.1309 | test R@20 0.0794 N@20 0.0576 (354s)

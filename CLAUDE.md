@@ -1,6 +1,6 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-06.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-08.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
@@ -36,7 +36,7 @@ tracks where the work stands. Update the date and the sections below whenever th
 | #6 | `sacha/pinsage-expert-select` → `derek/moe-shared` | Sacha | PinSAGE selects on `expert_select`; trained runs and a 6-run sweep | Merged into `derek/moe-shared` (via #7) |
 | #7 | `sacha/final-experts` → `derek/moe-shared` | Sacha | #5 and #6 merged together, plus the final LightGCN and graph-transformer runs and this file | Merged 2026-12-03 by Bryan |
 | (none yet) | `derek/colab-pyg` | Derek | PyG Colab notebook, intent modes (`moe/intents.py`), blog figures; based on `bkwan/moe-score-router` at `65d5aef` | Pushed, no PR |
-| #11 | `bkwan/colab-pyg` → `derek/colab-pyg` | Bryan | `derek/colab-pyg` (incl. blog figures `e0e741c`) + #8 (incl. RP3β) merged; notebook §9 score-matrix router and §13 reproduction | Open (2026-12-06); not yet run on full data (cluster GPU jobs failed with signal 53 on 2026-12-05/06) |
+| #11 | `bkwan/colab-pyg` → `derek/colab-pyg` | Bryan | `derek/colab-pyg` (up to `83bb621`, 2026-12-08: EASE in §8, intent baselines, GT memory fix) + #8 (incl. RP3β) merged; notebook §9 score-matrix router (over the 3 GNN experts) and §13 reproduction | Open (2026-12-06); not yet run on full data (cluster GPU jobs failed with signal 53 on 2026-12-05/06) |
 | #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE expert, cluster sweep; contains all of #4 | Open: review fixes, `.gitignore` fix and rescore results pushed (2026-12-04); waiting on Sacha's cross-check |
 
 **What's left to merge:** #4, then #8, then #11 (which contains both). `main` hasn't changed since #3 (2026-11-11). Bryan merged
@@ -60,7 +60,7 @@ older than the #7 merge would silently drop #5, #6 and #7 from #4.
   don't record anyone's absolute local paths.
 - **Commit** each run's `results.json` and `train.log`. Checkpoints (`*.pt`) are gitignored; share
   them as GitHub release assets, not commits (see "Final expert checkpoints").
-- **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`, 45 on `bkwan/colab-pyg`).
+- **Run `python -m pytest -q tests` before pushing** (41 tests on `derek/moe-shared`, 46 on `bkwan/colab-pyg`).
 - **Check the notebook with** `SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`
   (about 30 s on CPU) after changing `common/` or `moe/`.
 
