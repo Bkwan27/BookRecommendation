@@ -191,7 +191,7 @@ WB, WU = best["router_weights_by_book_bucket"], best["router_weights_by_user_buc
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.0), gridspec_kw={"width_ratios": [5, 4]})
 for ax, W, keys, lab, xl in (
         (axes[0], WB, list(WB), lambda k: k.replace("book_train_pos_", "").replace("-max", "+"),
-         "Likes the recommended book has in train"),
+         "Likes the book has in train (ratings of 4-5 stars)"),
         (axes[1], WU, list(WU), lambda k: k.replace("train_ratings_", ""), "Books the reader rated in train")):
     bottom = np.zeros(len(keys))
     for e in order:
@@ -206,7 +206,7 @@ for ax, W, keys, lab, xl in (
     ax.set_xlabel(xl)
     ax.set_ylim(0, 1)
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1))
-axes[0].set_ylabel("Mean router weight\n(on each reader's top 20, test)")
+axes[0].set_ylabel("Mean router weight\n(on readers' held-out test likes)")
 axes[0].set_title("By book popularity", fontsize=10, fontweight="normal")
 axes[1].set_title("By reader activity", fontsize=10, fontweight="normal")
 h, l = axes[0].get_legend_handles_labels()

@@ -45,11 +45,11 @@ def build_dot() -> str:
     L.append('  }')
     L.append('  z ' + node(['<b>standardise</b>', 'z-score each expert', 'per reader'], "#FFF7E6") + ';')
     L.append('  router ' + node(['<b>MoE router</b>', 'g(u,v) = softmax(MLP(φ))', '14 features · 5.3k params',
-                                 'best overall Recall@20'], "#FFE8CC") + ';')
+                                 'trained for overall Recall@20'], "#FFE8CC") + ';')
     L.append('  subgraph cluster_modes { label=<<b>intent modes (add-on)</b>>; fontsize=13; '
              'style="rounded,dashed"; color="#999999";')
     L.append('    fam ' + node(['<b>familiar</b>', '"more like my library"', 'leans on graph transformer'], "#FDE2E2") + ';')
-    L.append('    disc ' + node(['<b>discover</b>', '"something new"', 'PinSAGE + LightGCN', 'no same author/series'], "#E2F0E2") + ';')
+    L.append('    disc ' + node(['<b>discover</b>', '"something new"', 'leans on PinSAGE', 'no same author/series'], "#E2F0E2") + ';')
     L.append('    bal ' + node(['<b>balanced</b>', 'no preference'], "#E6ECF5") + ';')
     L.append('  }')
     L.append('  out ' + node(['<b>top-20 books</b>', '+ predicted stars', '+ "because you read…"'], "#F2F2F2") + ';')

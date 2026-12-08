@@ -77,6 +77,8 @@ ax.set_ylabel("Test Recall@20 (on that kind of book)")
 ax.set_title("Intent modes: each mode wins on the kind of book it is for", fontsize=10)
 ax.legend(frameon=False, fontsize=8.5, ncol=3, loc="upper left")
 ax.set_ylim(0, max(intents["test"][m]["recall_cont"] for m, _ in modes) * 1.3)
+ax.text(0, -0.2, "Discover filters out continuation books, so its continuation recall is 0 by construction.",
+        transform=ax.transAxes, fontsize=8, color="#666666")
 fig.tight_layout()
 fig.savefig(OUT / "intent_modes.png", dpi=200)
 plt.close(fig)
