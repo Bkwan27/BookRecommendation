@@ -57,7 +57,7 @@ ax.bar(len(rows), oracle, color=C["oracle"], edgecolor="#333333", hatch="//", li
 ax.text(len(rows), oracle + 0.002, f"{oracle:.3f}", ha="center", va="bottom", fontsize=8.5)
 best_single = max(r[1] for r in rows[1:4])
 ax.axhline(best_single, color="#666666", lw=0.8, ls="--")
-ax.text(len(rows) + 0.45, best_single, "best single\nexpert", fontsize=8, va="center", color="#666666")
+ax.text(len(rows) + 0.45, best_single, "best single\nGNN expert", fontsize=8, va="center", color="#666666")
 ax.set_xticks(x, [r[0] for r in rows] + ["Oracle, 3 GNN experts\n(upper bound)"], rotation=30, ha="right")
 ax.set_ylabel("Recall@20")
 ax.set_title("Combining experts. Bars: test, all 52,963 readers. Dashes: val (router_tune readers), for the runs that\n"

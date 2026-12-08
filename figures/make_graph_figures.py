@@ -194,7 +194,9 @@ def habit_vs_change():
                Line2D([], [], marker="*", ls="", color="#E0A100", ms=13, label="next liked book (new author / series)"),
                Line2D([], [], ls="--", color="#555555", label="same author or series")]
     fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, fontsize=9, bbox_to_anchor=(0.5, 0.99))
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.text(0.5, 0.01, "Two real readers, picked as extremes: at least 80% vs. none of their next liked books "
+             "continue their library.", ha="center", fontsize=9, color="#555555")
+    fig.tight_layout(rect=(0, 0.03, 1, 0.95))
     fig.savefig(OUT / "habit_vs_change.png", dpi=200, facecolor="white")
     plt.close(fig)
 

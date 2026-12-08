@@ -1,9 +1,13 @@
-[   42s] X=pos lam=300 expert_select R@20=0.1309
-[   78s] X=pos lam=1000 expert_select R@20=0.1286
-[  115s] X=pos lam=3000 expert_select R@20=0.1208
-[  153s] X=pos lam=10000 expert_select R@20=0.1073
-[  190s] X=all lam=300 expert_select R@20=0.1112
-[  227s] X=all lam=1000 expert_select R@20=0.1103
-[  263s] X=all lam=3000 expert_select R@20=0.1062
-[  300s] X=all lam=10000 expert_select R@20=0.0985
-best X=pos lam=300 | expert_select R@20 0.1309 | test R@20 0.0794 N@20 0.0576 (354s)
+[   25s] X=pos lam=30 expert_select R@20=0.1247
+[   50s] X=pos lam=100 expert_select R@20=0.1290
+[   77s] X=pos lam=300 expert_select R@20=0.1309
+[  104s] X=pos lam=1000 expert_select R@20=0.1286
+[  133s] X=pos lam=3000 expert_select R@20=0.1208
+[  165s] X=pos lam=10000 expert_select R@20=0.1073
+[  197s] X=all lam=30 expert_select R@20=0.1070
+[  226s] X=all lam=100 expert_select R@20=0.1091
+[  256s] X=all lam=300 expert_select R@20=0.1112
+[  291s] X=all lam=1000 expert_select R@20=0.1103
+[  326s] X=all lam=3000 expert_select R@20=0.1062
+[  357s] X=all lam=10000 expert_select R@20=0.0985
+best X=pos lam=300 | expert_select R@20 0.1309 | test R@20 0.0794 N@20 0.0576 (415s)

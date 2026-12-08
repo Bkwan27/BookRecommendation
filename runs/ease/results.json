@@ -7,34 +7,6 @@
   "lam": 300.0,
   "sweep": [
     {
-      "variant": "all",
-      "lam": 300.0,
-      "recall@20": 0.1112,
-      "ndcg@20": null,
-      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
-    },
-    {
-      "variant": "all",
-      "lam": 1000.0,
-      "recall@20": 0.1103,
-      "ndcg@20": null,
-      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
-    },
-    {
-      "variant": "all",
-      "lam": 3000.0,
-      "recall@20": 0.1062,
-      "ndcg@20": null,
-      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
-    },
-    {
-      "variant": "all",
-      "lam": 10000.0,
-      "recall@20": 0.0985,
-      "ndcg@20": null,
-      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
-    },
-    {
       "variant": "pos",
       "lam": 30.0,
       "recall@20": 0.12473919987678528,
@@ -61,16 +33,50 @@
     {
       "variant": "pos",
       "lam": 3000.0,
-      "recall@20": 0.1208,
-      "ndcg@20": null,
-      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+      "recall@20": 0.12082570791244507,
+      "ndcg@20": 0.0899487035620717
     },
     {
       "variant": "pos",
       "lam": 10000.0,
-      "recall@20": 0.1073,
-      "ndcg@20": null,
-      "note": "first sweep (same code, same expert_select users); recall rounded to 4 d.p."
+      "recall@20": 0.10733392089605331,
+      "ndcg@20": 0.08050634723813746
+    },
+    {
+      "variant": "all",
+      "lam": 30.0,
+      "recall@20": 0.10702213644981384,
+      "ndcg@20": 0.07808593070057492
+    },
+    {
+      "variant": "all",
+      "lam": 100.0,
+      "recall@20": 0.10905475169420242,
+      "ndcg@20": 0.08000124723252543
+    },
+    {
+      "variant": "all",
+      "lam": 300.0,
+      "recall@20": 0.11122618615627289,
+      "ndcg@20": 0.08097610212840343
+    },
+    {
+      "variant": "all",
+      "lam": 1000.0,
+      "recall@20": 0.11034582555294037,
+      "ndcg@20": 0.080026390636571
+    },
+    {
+      "variant": "all",
+      "lam": 3000.0,
+      "recall@20": 0.10615880787372589,
+      "ndcg@20": 0.0768098822802919
+    },
+    {
+      "variant": "all",
+      "lam": 10000.0,
+      "recall@20": 0.09847145527601242,
+      "ndcg@20": 0.07149543455283523
     }
   ],
   "val_select": {
@@ -111,10 +117,13 @@
       30.0,
       100.0,
       300.0,
-      1000.0
+      1000.0,
+      3000.0,
+      10000.0
     ],
     "variants": [
-      "pos"
+      "pos",
+      "all"
     ]
   }
 }

@@ -45,13 +45,14 @@ def build_dot() -> str:
                                        f'<font color="white"><b>{params} params · {cfg}</b></font>'], col) + ';')
     L.append('  }')
     L.append('  z ' + node(['<b>standardise</b>', 'z-score each expert', 'per reader'], "#FFF7E6") + ';')
-    L.append('  router ' + node(['<b>MoE router</b>', 'g(u,v) = softmax(MLP(φ))', 'best overall Recall@20',
-                                 'team (#8): test R@20 0.098'], "#FFE8CC") + ';')
+    L.append('  router ' + node(['<b>MoE router</b>', 'g(u,v) = softmax(MLP(φ))',
+                                 'reported (#8, + EASE + popularity):', 'test R@20 0.098'], "#FFE8CC") + ';')
     L.append('  subgraph cluster_modes { label=<<b>intent modes (add-on)</b>>; fontsize=13; '
              'style="rounded,dashed"; color="#999999";')
-    L.append('    fam ' + node(['<b>familiar</b>', '"more like my library"', 'leans on graph transformer'], "#FDE2E2") + ';')
-    L.append('    disc ' + node(['<b>discover</b>', '"something new"', 'leans on PinSAGE', 'no same author/series'], "#E2F0E2") + ';')
-    L.append('    bal ' + node(['<b>balanced</b>', 'no preference'], "#E6ECF5") + ';')
+    # what each "reader says" maps to, per runs/intents (chosen on val; README "Intent-aware recommendations")
+    L.append('    fam ' + node(['<b>"more like my library"</b>', 'tuned blend + a bonus for', 'known authors / series'], "#FDE2E2") + ';')
+    L.append('    disc ' + node(['<b>"something new"</b>', 'plain average,', 'no same author / series'], "#E2F0E2") + ';')
+    L.append('    bal ' + node(['<b>no preference</b>', 'tuned blend'], "#E6ECF5") + ';')
     L.append('  }')
     L.append('  out ' + node(['<b>top-20 books</b>', '+ predicted stars', '+ "because you read…"'], "#F2F2F2") + ';')
     L += ['  data -> split -> ugraph;'] + [f'  ugraph -> e{i};' for i in range(len(EXPERTS))]
@@ -63,7 +64,7 @@ def build_dot() -> str:
 
 if __name__ == "__main__":
     dot = build_dot()
-    (OUT / "pipeline.dot").write_text(dot)
+    (OUT / "pipeline.dot").write_text(dot, encoding="utf-8")   # ★ etc.: not the Windows default codepage
     if shutil.which("dot"):
         for fmt in ("png", "svg"):
             subprocess.run(["dot", f"-T{fmt}", "-Gdpi=200", str(OUT / "pipeline.dot"), "-o", str(OUT / f"pipeline.{fmt}")],
