@@ -48,7 +48,7 @@ against it.
   including the headline 0.0979.
   - The notebook's §13 reproduces it, from the released checkpoints or by retraining the experts
     with the reported runs' arguments.
-  - The notebook's own PyG run is a second table if it finishes in time.
+  - The notebook's own PyG run is a second table (done 2026-12-08: README "Notebook results").
   - The professor confirmed that either a Colab or a repository counts as the code submission, so
     the repository is the fallback.
 - **What we have for "comprehensive analyses":**
@@ -62,9 +62,10 @@ against it.
 ## Summary
 - **Two days to the deadline.** Everything is merged into `main` (2026-12-08): #4, #8 and #12, which
   carries #9 and #10. The PyG Colab notebook passes SMOKE on a GPU, including §13, which reproduces
-  every committed result with `moe/reproduce.py`. It ran end to end on the full data on a Colab T4
-  (2026-12-08); the final run, with per-expert settings, is next. There is no
-  blog draft in the repository.
+  every committed result with `moe/reproduce.py`. Its final full-data run on a Colab T4 (2026-12-08,
+  per-expert settings) finished with every cell in order. The notebook is committed with those
+  outputs, and the results are in `runs/pyg_*` (see "PyG Colab notebook"). §13 hasn't run on the full
+  data. There is no blog draft in the repository.
 - **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
   Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
   PRs. Ask Bryan or Derek only for something urgent.
@@ -122,7 +123,7 @@ silently drops the merges since.
 - **Commit** each run's `results.json` and `train.log`, both from the same command. Checkpoints
   (`*.pt`) and score matrices are gitignored; share checkpoints as GitHub release assets, not
   commits (see "Final expert checkpoints").
-- **Run `python -m pytest -q tests` before pushing.** 57 tests on `main`; the real-data split test is
+- **Run `python -m pytest -q tests` before pushing.** 58 tests on `main`; the real-data split test is
   skipped without `data/processed`.
 - **Check the notebook with**
   `SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`
@@ -316,38 +317,52 @@ and `moe/`.
 | 13 | Optional (`REPRODUCE = True`): reproduce every committed result with `moe/reproduce.py`, from `checkpoints-v1` or retrained; regenerate `figures/` | |
 | 14 | Zip and download the run outputs | |
 
-- **First full-data run** (Sacha, Colab T4, 2026-12-08 evening; `main` at `fc7e4e5`, every expert at
-  lr 1e-3 for 20 epochs):
-  - The §2 test cell passed all 58 tests on Colab, including the real-data split check.
-  - The experts trained without memory problems, but all were undertrained:
+- **Final full-data run** (Sacha, Colab T4, 2026-12-08 night; `main` at `5c0f3ca`, per-expert
+  settings). This is the submitted run. The notebook is committed with its outputs (code cells
+  unchanged; only the text cells gained the results, and §14's two download scripts were removed),
+  and `runs/pyg_*` holds its results files. The PyG checkpoints are gitignored and not released.
+  - Every code cell ran once, in order. The §2 test cell passed all 58 tests on Colab (torch
+    2.14.1+cu130, PyG 2.8.1), and the split fingerprint matched.
+  - **Experts** (selection on the same 3,000 `expert_select` users, checked every 4 epochs):
 
-    | Expert | s/epoch | GPU peak | Val R@20 (epoch 4 → 20) | Test R@20 |
-    |---|---|---|---|---|
-    | LightGCN | 19 | 4.0 GiB | 0.0483 → 0.0491, flat | 0.0404 (≈ popularity, 0.0399) |
-    | GraphSAGE | 10 | 1.7 GiB | 0.0549 → 0.0754, rising | 0.0529 |
-    | Graph transformer | 14 | 4.3 GiB | 0.0444 → 0.0611, rising | 0.0443 |
-  - The graph transformer passes messages over 1,596,364 of the 4,766,464 train ratings.
-  - **§8–§14 ran end to end, with every cell executed in order.** GPU peaks: §8 4.1 GiB, §9
-    12.0 GiB (the estimate was ~12), §11 10.8 GiB, all under a T4's ~14.7. §9's cross-checks
-    matched exactly, and §14 wrote a 40.6 MB zip.
-  - **Test R@20 with these undertrained experts:**
-    - EASE 0.0794 (the same as the repository's);
-    - §8: uniform over the four experts 0.0791, MoE 0.0826, oracle 0.1279;
-    - §9: grid weights 0.0817; the val winner is the MoE at **0.0948** (repository: 0.0979), with
-      grid weights LightGCN 0, GraphSAGE 0.3, graph transformer 0.5, EASE 0.2;
-    - §10: `balanced_bonus` 0.0842 (β = 1.5), `familiar` = EASE alone.
-  - **§11's top three "because you read" books scored 1.81, 1.80 and 1.79**, nearly tied, against
-    a LightGCN that was then at popularity's level. §11 now also prints the median mask over the
-    reader's books.
-  - These outputs are in Sacha's `colab_results.zip` (gitignored) and aren't committed; the
-    rerun replaces them.
-  - Local diagnosis (same notebook code, 8 epochs, val on the same `expert_select` sample):
-    - LightGCN's plateau is its learning rate, not the loss. With the ranking loss alone, val was
-      0.0500 → 0.0507; at lr 1e-2, 0.0654 → 0.0728 → 0.0754 (epoch 12); at 3e-2, 0.0719 → 0.0740.
-    - GraphSAGE at 3e-3: 0.0595 → 0.0682, against 0.0549 → 0.0632 at 1e-3.
-  - The notebook now sets per-expert `expert_lr` / `expert_epochs`: LightGCN 1e-2 × 40, GraphSAGE
-    3e-3 × 40, graph transformer 1e-3 × 60 (about 35 min of expert training). That run is the one
-    to submit.
+    | Expert | lr × epochs | s/epoch | GPU peak | Picked epoch (val R@20) | Test R@20 | N@20 | Hit@20 | RMSE |
+    |---|---|---|---|---|---|---|---|---|
+    | LightGCN | 1e-2 × 40 | 19 | 4.8 GiB | 40, still rising (0.0781) | 0.0584 | 0.0444 | 0.287 | 0.890 |
+    | GraphSAGE | 3e-3 × 40 | 10 | 2.5 GiB | 36 (0.0808) | **0.0591** | 0.0438 | 0.300 | 0.878 |
+    | Graph transformer | 1e-3 × 60 | 14 | 4.9 GiB | 56 (0.0751) | 0.0524 | 0.0394 | 0.262 | **0.854** |
+
+    The graph transformer's star accuracy is 0.485 (constant: 0.379). It passes messages over
+    1,596,364 of the 4,766,464 train ratings.
+  - **§8** (four experts, EASE λ = 300): uniform 0.0832, MoE 0.0852, oracle 0.1347 on test. §8
+    doesn't compare uniform and the MoE on val, so neither is a selection. GPU peak 4.7 GiB.
+  - **§9** (score router; GPU peak 12.6 GiB): grid weights graph transformer 0.8, EASE 0.2, others 0,
+    test 0.0835. **The val winner is the counts-only router at epoch 1** (selection val 0.1367 against
+    0.1346 for the grid), with **test 0.0866** (N@20 0.0638). The full MoE fell on val from epoch 1
+    (0.1346 → 0.1251 → … → 0.097) and stopped at epoch 5 (patience 5), keeping the grid. The global
+    router also kept the grid. Oracle 0.1451. Cross-checks are exact (each expert 0.0584 / 0.0591 /
+    0.0524; EASE 0.0794 and popularity 0.0399 as in `runs/ease` and `runs/popularity`).
+  - **§10** (four experts; test only, since `intent_val` is computed but not printed):
+    - `balanced_bonus` 0.0859 overall and 0.1965 on continuation books, the best on both;
+    - `discover` 0.0877 on discovery books, against 0.0892 for uniform + filter;
+    - `familiar` 0.1546 on continuation books, against 0.1709 for the `continuation_first` rule.
+    The PyG graph transformer is *not* the continuation specialist (0.0681 on continuation books,
+    against 0.075–0.086 for the other GNNs and 0.146 for the repository's). Likely, but untested:
+    the two-tower PyG version drops the candidate-to-library attention.
+  - **§11:** LightGCN recommends *Middlesex*. The top masks are 1.78, 1.77 and 1.77, against a median
+    of 1.75 over the reader's 57 books, so the explanation barely separates the books. The notebook
+    and README say so.
+  - **Router instability:** in the first run (below) the full MoE dipped, then passed the grid by
+    epoch 7 and won val at epoch 17. In this run it collapsed instead. Two runs can't tell expert
+    quality from run-to-run noise. Either way, per-user routing over the PyG experts isn't a stable
+    gain; averaging and tuned weights are. The notebook and README say so.
+- **First full-data run** (2026-12-08 evening, `fc7e4e5`; every expert at lr 1e-3 for 20 epochs;
+  outputs not committed):
+  - It ran end to end, but the experts were undertrained. LightGCN's val was flat at 0.048–0.049,
+    and its test 0.0404 was popularity's level. GraphSAGE got 0.0529 and the graph transformer 0.0443.
+  - §9's val winner was the MoE at test 0.0948.
+  - A local diagnosis (8 epochs, same `expert_select` sample) showed LightGCN's plateau came from its
+    learning rate, not the loss: lr 1e-2 reached 0.0754 at epoch 12. GraphSAGE at 3e-3 also beat 1e-3.
+    That led to the per-expert `expert_lr` / `expert_epochs` of the final run.
   - Local experiments at this scale exhaust Sacha's RAM (the GPU spills into system memory), so
     don't run more of them locally.
 - **Pre-run review fixes (Sacha, 2026-12-08):**
@@ -378,18 +393,18 @@ and `moe/`.
 - **Link:**
   <https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb>.
   The notebook clones `main` (`BRANCH = "main"`).
-- **Memory on a T4 (15 GB), all estimates:**
-  - Graph transformer: message passing over each reader's 30 most recent ratings (1.6M of 4.77M
-    edges), plus DropEdge (keep 0.5) in training. About 5 GB for backward, down from about 29 GB
-    on the full graph.
-  - §9: by default four full score matrices on the GPU (popularity is a single row), about
-    8 GiB. On top of that comes about 3 GiB of router working memory (the test passes build
-    `[512, 9996, 64]` hidden layers) and about 1 GiB still held from §5–8: about 12 GiB of ~14.7 GiB.
+- **Memory on a T4 (~14.7 GiB usable), measured in the final run:**
+  - Graph transformer: 4.9 GiB peak. It passes messages over each reader's 30 most recent ratings
+    (1.6M of 4.77M edges), plus DropEdge (keep 0.5) in training. On the full graph it would need
+    about 29 GB.
+  - §9: 12.6 GiB peak. Four full score matrices sit on the GPU (popularity is a single row), about
+    8 GiB, plus router working memory (the test passes build `[512, 9996, 64]` hidden layers).
     `USE_RP3BETA = True` adds 2 GiB and probably doesn't fit. The matrices stream from disk, so
     Colab's RAM isn't the limit.
-  - §11: GNNExplainer over all 6.6M directed edges: an estimated 8–10 GiB peak, not measured.
-- **Runtime:** estimated at about 2 h for §1–12, plus 3–4 h for §13 from the released checkpoints
-  (more with retraining; its EASE steps run on the CPU). Not measured.
+  - §11: GNNExplainer over all 6.6M directed edges peaks at 10.8 GiB.
+- **Runtime:** the experts' training took about 35 min (from the per-epoch times). The whole of
+  §1–12 is estimated at about 2 h, but nobody timed it. §13 adds an estimated 3–4 h from the
+  released checkpoints (more with retraining; its EASE steps run on the CPU), not measured.
 - **Final pre-run review (2026-12-08):** an independent review of the notebook and
   `moe/reproduce.py` found one blocker, fixed. §13 used `pd` before §10 imports it, so it failed in a
   fresh session; pandas is now imported in §1, and a fresh-session SMOKE check (§1–2, §13, §14)
@@ -401,8 +416,9 @@ and `moe/`.
   - `moe.intents` no longer switches a notebook's plotting backend;
   - the memory and time notes are corrected;
   - §10 prints coverage, and the EASE in §8 vs. §9 is explained.
-  Only the real run can settle Colab's runtimes and whether Colab's library versions rebuild the
-  same split (checked loudly in §2) and item features (a mismatch would show in §13's comparison).
+  The full run settled the split: Colab's library versions rebuild it exactly (§2), and EASE and
+  popularity match the committed runs. Whether they rebuild the same item features would show only
+  in §13's comparison, which hasn't run on the full data.
 - **Sacha checked Bryan's merge** (2026-12-08):
   - all of #10 and #8 are in, with no conflict markers;
   - Derek's code files are byte-identical;
@@ -445,19 +461,21 @@ they need regenerating from the notebook's outputs.
   `epochs >= 1`.)
 
 ## Next steps (deadline 2026-12-10, 11:59pm PT; in priority order)
-1. **Run the Colab on a T4 with the full data (critical path, Sacha).**
-   - Open the link above, choose Runtime → T4 GPU, then Run all.
-   - If a cell fails, don't restart: fix it and continue from that cell, since the trained experts
-     stay in memory.
-   - Note each section's numbers, its `[gpu]` peak and its time.
-   - Run §14 to download the results, and save the executed notebook (File → Download .ipynb).
-     Commit both.
-   - If time allows, run §13 (`REPRODUCE = True`; about 3 h), in a second session if one is
-     available, to reproduce every committed result.
-2. **Which numbers the blog reports:** the repository run (the headline, ready now), with the
-   notebook's PyG run as a second table if it finishes by Wed 2026-12-09, 8pm PT. §13 is the
-   Colab's reproduction of the headline. If the Colab doesn't run end to end by then, the blog links
-   the repository only.
+1. **Full Colab run on a T4:** done (2026-12-08). The executed notebook and `runs/pyg_*` are
+   committed.
+   - **Next, if a T4 session is free: run §13 on the full data** (`REPRODUCE = True`; an estimated
+     3–4 h).
+   - Run it in a fresh session: the code cells of §1–2, then §13, then §14.
+   - It is the Colab's only reproduction of the blog's headline (0.0979), and it has only run in
+     SMOKE mode.
+   - Commit its `comparison.json` and copy §13's cell outputs into the committed notebook. That
+     cell's code is the same, so the §1–12 outputs stay valid.
+2. **Which numbers the blog reports:**
+   - The headline is the repository run.
+   - The notebook's PyG run is the second table (README "Notebook results"). It shows the same
+     conclusion with weaker experts: combining models gives most of the gain.
+   - The per-user router's gain over tuned weights isn't stable there. Say so, rather than claim the
+     MoE always wins.
 3. **Reviews and merges:** done (2026-12-08).
 4. **Write the blog post (50 points).**
    - One person owns the Medium draft; the others can write in a shared Google Doc first (handout

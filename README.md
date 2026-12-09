@@ -12,7 +12,7 @@ Four models, which we call experts, score every book for every reader:
 
 A mixture-of-experts router combines their scores (plus a popularity score), with expert weights that depend on the reader and the book. Two add-ons: intent modes, where the reader asks for "more like my library" or "something new", and GNNExplainer explanations of why a book was recommended (in the notebook).
 
-- [Colab notebook](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb): rebuilds the pipeline in PyTorch Geometric. Its PyG experts are trained in the notebook, so its numbers differ from the table below, which uses the repository's experts; the notebook's §13 reproduces the table.
+- [Colab notebook](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb): rebuilds the pipeline in PyTorch Geometric. Its PyG experts are trained in the notebook, so its numbers differ from the table below, which uses the repository's experts; the notebook's §13 reproduces the table. The notebook is saved with the outputs of a full run on a Colab T4 (see "Notebook results" below).
 - [Released checkpoints](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1) of the three graph experts.
 - Blog post: (link to be added)
 
@@ -35,6 +35,25 @@ Test set: all 52,963 readers with at least one liked (4–5 star) book in their 
 
 Every checkpoint, weight and method was chosen on validation readers only, and the test set was evaluated once. The reported method is the validation winner: of the five router configurations we trained, it has the highest validation Recall@20, ahead of each expert alone, the plain average and the tuned weights on the same readers. Its lead over the same router without popularity is within noise (0.0014 on 5,276 readers), so the two are effectively tied. Most of the gain comes from combining models: the plain average of the three graph experts is 23% above the best one alone, and tuned global weights add a little. The learned router beat fixed weights on validation only with EASE as one of its experts and a listwise loss.
 
+### Notebook results (PyG experts)
+
+The Colab notebook retrains the three graph experts in PyTorch Geometric and runs the same EASE, routers and evaluation. The numbers below are from one full run on a Colab T4 (2026-12-08), on the same split and test readers as above; the results are in `runs/pyg_*` and in the notebook's saved outputs. Every PyG expert has a star-rating head.
+
+| Method | Recall@20 | NDCG@20 | RMSE |
+|---|---|---|---|
+| Popularity | 0.0399 | 0.0313 | – |
+| Constant rating | – | – | 0.9664 |
+| PyG LightGCN | 0.0584 | 0.0444 | 0.8903 |
+| PyG GraphSAGE with book content (PinSAGE-style) | 0.0591 | 0.0438 | 0.8781 |
+| PyG graph transformer | 0.0524 | 0.0394 | 0.8541 |
+| EASE | 0.0794 | 0.0576 | – |
+| Plain average of the three PyG experts and EASE | 0.0832 | 0.0602 | – |
+| Tuned global weights (graph transformer 0.8, EASE 0.2) | 0.0835 | 0.0606 | – |
+| **Score router over the PyG experts, EASE and popularity: validation winner (counts-only router)** | **0.0866** | **0.0638** | – |
+| Oracle: best of those five for each reader | 0.1451 | – | – |
+
+The PyG experts are weaker than the repository's, but the main conclusion holds: combining models gives most of the gain. The selected method is the counts-only router, whose lead over the tuned weights on validation is small (0.0021 on 5,276 readers). The full MoE router got worse on validation from its first epoch and kept its tuned starting weights. In an earlier run with undertrained experts it was the validation winner instead, so its per-user gain isn't stable over these experts.
+
 ## Reproduce
 
 ```bash
@@ -43,7 +62,7 @@ python -m common.process     # raw CSVs -> data/processed/ (about 15 s); prints 
 python -m moe.reproduce      # re-runs every committed result from the released checkpoints
 ```
 
-`moe.reproduce` downloads the three expert checkpoints (SHA-256 checked), re-runs each committed run into `runs/repro/` without overwriting the committed ones, and prints each result next to the committed one. From the checkpoints it takes an estimated 3–4 hours on a T4 GPU, mostly the graph transformer's scoring. `--retrain-experts` retrains the three experts first (a few more hours), and `--steps` runs a subset. The Colab notebook runs end to end on a Colab T4 with the full data, and its optional §13 calls `moe.reproduce`. The sections below give the details.
+`moe.reproduce` downloads the three expert checkpoints (SHA-256 checked), re-runs each committed run into `runs/repro/` without overwriting the committed ones, and prints each result next to the committed one. From the checkpoints it takes an estimated 3–4 hours on a T4 GPU, mostly the graph transformer's scoring. `--retrain-experts` retrains the three experts first (a few more hours), and `--steps` runs a subset. The Colab notebook runs end to end on a Colab T4 with the full data (an estimated two hours for §1–12, of which the experts' training took about 35 minutes), and its optional §13 calls `moe.reproduce`. The sections below give the details.
 
 ## Repository map
 
@@ -473,14 +492,16 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 
 - **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
 - **Selection:** checkpoints are chosen on `expert_select` users, and each run writes `runs/pyg_<expert>/results.json` with the fingerprint and `select_role`.
-- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. It holds every expert's matrix on the GPU (popularity is a single row): about 8 GiB for the default five-expert config (the reported one), plus about 3 GiB of working memory for the router's test passes and about 1 GiB still held from §5–8: about 12 GiB of a T4's ~14.7 GiB. `USE_RP3BETA = True` adds 2 GiB, which probably doesn't fit on a T4 (RP3β hasn't run on the full data). Its expert-alone test numbers are printed next to §5–7's as a cross-check.
+- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. It holds every expert's matrix on the GPU (popularity is a single row): about 8 GiB for the default five-expert config (the reported one), plus about 3 GiB of working memory for the router's test passes and about 1 GiB still held from §5–8: about 12 GiB of a T4's ~14.7 GiB (the full run peaked at 12.6 GiB). `USE_RP3BETA = True` adds 2 GiB, which probably doesn't fit on a T4 (RP3β hasn't run on the full data). Its expert-alone test numbers are printed next to §5–7's as a cross-check.
 - **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute, with all outputs in a temporary directory instead of `runs/` (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
 - **Overrides:** `NB_OVERRIDES='{"epochs": 1, "max_steps_per_epoch": 10}'` shortens training for a real-data check (a global `epochs` also replaces the per-expert `expert_epochs`).
 - **GPU check:** on Colab the setup cell stops if the runtime has no GPU, and each training section prints its peak GPU memory (`gpu_mem`). Run SMOKE on a GPU as well as on a CPU: some device bugs only show on a GPU.
 - **Graph transformer memory:** full-graph attention over all 4.77M train ratings needs ~29 GB, more than a T4. The notebook passes messages over each reader's 30 most recent ratings and keeps half of those edges per training step (DropEdge). `LinkNeighborLoader` would need the compiled `pyg-lib` / `torch-sparse` extensions.
+- **Full run (Colab T4, 2026-12-08):** every cell ran in order, and the notebook is committed with its outputs. The experts' results are in `runs/pyg_lightgcn`, `runs/pyg_graphsage` and `runs/pyg_graph_transformer`, and the score router's in `runs/pyg_score_router` and `runs/pyg_scores/meta.json`. The three experts trained in about 35 minutes. GPU peaks: 2.5–4.9 GiB per expert, 4.7 GiB in §8, 12.6 GiB in §9, 10.8 GiB in §11. §9's score matrices reproduce §5–7's test numbers exactly, and its EASE and popularity match `runs/ease` and `runs/popularity`. The PyG experts' checkpoints (`model.pt`) are gitignored and not released.
 - **Caveats:**
-  - The PyG graph transformer is a two-tower model, unlike `graphtransformer/`, whose candidate book attends over the reader's library.
-  - The PyG experts are trained in the notebook, so their numbers will differ from the `checkpoints-v1` experts.
+  - The PyG graph transformer is a two-tower model, unlike `graphtransformer/`, whose candidate book attends over the reader's library. In the full run it isn't the continuation specialist that the repository's graph transformer is (test recall on continuation books 0.068, against 0.146).
+  - The PyG experts are trained in the notebook, so their numbers differ from the `checkpoints-v1` experts (see "Notebook results" at the top).
+  - §11's GNNExplainer mask barely separates the reader's books in the full run (top three 1.77–1.78 of a possible 2, median 1.75), so its "because you read…" list is weak evidence.
 
 ## Running on Colab / a GPU cluster
 
