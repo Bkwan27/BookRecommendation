@@ -62,7 +62,8 @@ against it.
 ## Summary
 - **Two days to the deadline.** Everything is merged into `main` (2026-12-08): #4, #8 and #12, which
   carries #9 and #10. The PyG Colab notebook passes SMOKE on a GPU, including §13, which reproduces
-  every committed result with `moe/reproduce.py`. It has never run on the full data. There is no
+  every committed result with `moe/reproduce.py`. It ran end to end on the full data on a Colab T4
+  (2026-12-08); the final run, with per-expert settings, is next. There is no
   blog draft in the repository.
 - **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
   Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
