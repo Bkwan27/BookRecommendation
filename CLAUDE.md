@@ -62,7 +62,8 @@ against it.
 ## Summary
 - **Two days to the deadline.** Everything is merged into `main` (2026-12-08): #4, #8 and #12, which
   carries #9 and #10. The PyG Colab notebook passes SMOKE on a GPU, including §13, which reproduces
-  every committed result with `moe/reproduce.py`. It has never run on the full data. There is no
+  every committed result with `moe/reproduce.py`. It ran end to end on the full data on a Colab T4
+  (2026-12-08); the final run, with per-expert settings, is next. There is no
   blog draft in the repository.
 - **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
   Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
@@ -315,9 +316,40 @@ and `moe/`.
 | 13 | Optional (`REPRODUCE = True`): reproduce every committed result with `moe/reproduce.py`, from `checkpoints-v1` or retrained; regenerate `figures/` | |
 | 14 | Zip and download the run outputs | |
 
-- **Status:** the SMOKE run passes on CPU and on a GPU, but the notebook has **never run on the
-  full data**. The cluster's GPU jobs failed with signal 53 (2026-12-05/06), and nobody has run it on
-  Colab yet, so there are no PyG numbers.
+- **First full-data run** (Sacha, Colab T4, 2026-12-08 evening; `main` at `fc7e4e5`, every expert at
+  lr 1e-3 for 20 epochs):
+  - The §2 test cell passed all 58 tests on Colab, including the real-data split check.
+  - The experts trained without memory problems, but all were undertrained:
+
+    | Expert | s/epoch | GPU peak | Val R@20 (epoch 4 → 20) | Test R@20 |
+    |---|---|---|---|---|
+    | LightGCN | 19 | 4.0 GiB | 0.0483 → 0.0491, flat | 0.0404 (≈ popularity, 0.0399) |
+    | GraphSAGE | 10 | 1.7 GiB | 0.0549 → 0.0754, rising | 0.0529 |
+    | Graph transformer | 14 | 4.3 GiB | 0.0444 → 0.0611, rising | 0.0443 |
+  - The graph transformer passes messages over 1,596,364 of the 4,766,464 train ratings.
+  - **§8–§14 ran end to end, with every cell executed in order.** GPU peaks: §8 4.1 GiB, §9
+    12.0 GiB (the estimate was ~12), §11 10.8 GiB, all under a T4's ~14.7. §9's cross-checks
+    matched exactly, and §14 wrote a 40.6 MB zip.
+  - **Test R@20 with these undertrained experts:**
+    - EASE 0.0794 (the same as the repository's);
+    - §8: uniform over the four experts 0.0791, MoE 0.0826, oracle 0.1279;
+    - §9: grid weights 0.0817; the val winner is the MoE at **0.0948** (repository: 0.0979), with
+      grid weights LightGCN 0, GraphSAGE 0.3, graph transformer 0.5, EASE 0.2;
+    - §10: `balanced_bonus` 0.0842 (β = 1.5), `familiar` = EASE alone.
+  - **§11's top three "because you read" books scored 1.81, 1.80 and 1.79**, nearly tied, against
+    a LightGCN that was then at popularity's level. §11 now also prints the median mask over the
+    reader's books.
+  - These outputs are in Sacha's `colab_results.zip` (gitignored) and aren't committed; the
+    rerun replaces them.
+  - Local diagnosis (same notebook code, 8 epochs, val on the same `expert_select` sample):
+    - LightGCN's plateau is its learning rate, not the loss. With the ranking loss alone, val was
+      0.0500 → 0.0507; at lr 1e-2, 0.0654 → 0.0728 → 0.0754 (epoch 12); at 3e-2, 0.0719 → 0.0740.
+    - GraphSAGE at 3e-3: 0.0595 → 0.0682, against 0.0549 → 0.0632 at 1e-3.
+  - The notebook now sets per-expert `expert_lr` / `expert_epochs`: LightGCN 1e-2 × 40, GraphSAGE
+    3e-3 × 40, graph transformer 1e-3 × 60 (about 35 min of expert training). That run is the one
+    to submit.
+  - Local experiments at this scale exhaust Sacha's RAM (the GPU spills into system memory), so
+    don't run more of them locally.
 - **Pre-run review fixes (Sacha, 2026-12-08):**
   - **§6 device bug:** GraphSAGE's lazy-initialization pass ran a CPU model on the GPU graph that §5
     left behind. The CPU-only SMOKE runs couldn't show it; on Colab it would have crashed after
