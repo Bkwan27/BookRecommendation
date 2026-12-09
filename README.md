@@ -1,4 +1,69 @@
-# BookRecommendation
+# Book recommendation with graph neural networks
+
+By Sacha Gregoire, Bryan Kwan and Derek Shi, as part of the Stanford CS224W course project.
+
+We frame book recommendation as link prediction on a graph. Readers and books are nodes, and each rating is an edge between a reader and a book, labelled with its star rating. Given a reader's past ratings, a model ranks the whole catalogue (about 10,000 books) by how likely the reader is to rate each one 4 or 5 stars next. The data is [goodbooks-10k](https://github.com/zygmuntz/goodbooks-10k): 53k readers, 10k books and 6M ratings, split in time for each reader (the oldest 80% of their ratings for training, the next 10% for validation, the newest 10% for test).
+
+Four models, which we call experts, score every book for every reader:
+- **LightGCN:** learns reader and book embeddings, then smooths each one over its neighbours in the reader–book graph.
+- **PinSAGE:** GraphSAGE-style convolutions over book neighbourhoods found by random walks, with book content (tags, author, series, language, year) as input.
+- **Graph transformer:** attention over the books a reader has rated, where each book carries the star rating the reader gave it. It also predicts star ratings.
+- **EASE:** a linear item–item model with a closed-form solution. It is not a GNN.
+
+A mixture-of-experts router combines their scores (plus a popularity score), with expert weights that depend on the reader and the book. Two add-ons: intent modes, where the reader asks for "more like my library" or "something new", and GNNExplainer explanations of why a book was recommended (in the notebook).
+
+- [Colab notebook](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb): rebuilds the pipeline in PyTorch Geometric.
+- [Released checkpoints](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1) of the three graph experts.
+- Blog post: (link to be added)
+
+## Results
+
+Test set: all 52,963 readers with at least one liked (4–5 star) book in their test period. Each model ranks the full catalogue, minus the books the reader has already rated. RMSE is on all 599,154 test ratings; only the graph transformer predicts stars.
+
+| Method | Recall@20 | NDCG@20 | RMSE |
+|---|---|---|---|
+| Popularity (most-liked books in training) | 0.0399 | 0.0313 | – |
+| Constant rating (mean training rating) | – | – | 0.9664 |
+| LightGCN | 0.0668 | 0.0490 | – |
+| PinSAGE | 0.0640 | 0.0490 | – |
+| Graph transformer | 0.0640 | 0.0475 | 0.8526 |
+| EASE (linear, not a GNN) | 0.0794 | 0.0576 | – |
+| Plain average of the three graph experts | 0.0820 | 0.0606 | – |
+| Tuned global weights over the three graph experts | 0.0839 | 0.0630 | – |
+| **MoE router over the three graph experts, EASE and popularity (reported)** | **0.0979** | **0.0749** | – |
+| Oracle: best graph expert for each reader (an upper bound, not a method) | 0.1311 | – | – |
+
+Every checkpoint, weight and method was chosen on validation readers only, and the test set was evaluated once. The reported method is the validation winner: of the five router configurations we trained, it has the highest validation Recall@20, ahead of each expert alone, the plain average and the tuned weights on the same readers. Its lead over the same router without popularity is within noise (0.0014 on 5,276 readers), so the two are effectively tied. Most of the gain comes from combining models: the plain average of the three graph experts is 23% above the best one alone, and tuned global weights add a little. The learned router beat fixed weights on validation only with EASE as one of its experts and a listwise loss.
+
+## Reproduce
+
+```bash
+pip install -r requirements.txt
+python -m common.process     # raw CSVs -> data/processed/ (about 15 s); prints the split fingerprint, 54afd23cf75a
+python -m moe.reproduce      # re-runs every committed result from the released checkpoints
+```
+
+`moe.reproduce` downloads the three expert checkpoints (SHA-256 checked), re-runs each committed run into `runs/repro/` without overwriting the committed ones, and prints each result next to the committed one. From the checkpoints it takes an estimated 3–4 hours on a T4 GPU, mostly the graph transformer's scoring. `--retrain-experts` retrains the three experts first (a few more hours), and `--steps` runs a subset. The Colab notebook is set up to run everything on a Colab T4, and an optional section of it calls `moe.reproduce`. The sections below give the details.
+
+## Repository map
+
+- `common/`: the shared data pipeline (cleaning, the per-reader time split, masks, book features), evaluation metrics, the shared loss and negative sampling, and the fixed split of validation readers into model-selection and router groups.
+- `lightgcn/`: the LightGCN expert and the popularity baseline.
+- `pinsage/`: the PinSAGE expert.
+- `graphtransformer/`: the graph-transformer expert, with its star-rating head.
+- `moe/`: expert adapters, EASE, the routers, intent modes, and `reproduce.py`.
+- `notebooks/`: the Colab notebook, built on PyTorch Geometric.
+- `figures/`: the blog figures and the scripts that draw them.
+- `runs/`: one folder per committed run, with its `results.json` and log (checkpoints are in the release).
+- `tests/`: the pytest suite, run on a small synthetic dataset pushed through the real pipeline.
+- `slurm/`: batch scripts for running on a Slurm GPU cluster.
+- `data/`: the raw goodbooks-10k CSVs (CC BY-SA 4.0); `common.process` writes `data/processed/` here (not committed).
+
+---
+
+## Developer documentation
+
+The rest of this page is the developer documentation: the data pipeline, the rules every model follows, and how to run each part.
 
 Graph ML book recommender (Sacha Gregoire, Bryan Kwan, Derek Shi). Users and books form a bipartite graph. Three graph experts (LightGCN, PinSAGE, graph transformer) each rank books for a user, and a Mixture-of-Experts (MoE) router combines them. Recommendations are judged on held-out future ratings (Recall/NDCG@K), and star predictions on RMSE/accuracy.
 
