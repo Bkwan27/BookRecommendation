@@ -3,4 +3,6 @@ pandas>=2.0
 scipy>=1.10
 torch>=2.1
 pytest>=7
+matplotlib>=3.7       # moe/intents.py plot, figures/
+networkx>=3.0         # figures/make_graph_figures.py only
 torch_geometric==2.8.1   # notebooks/book_recommendation_pyg.ipynb only (tested version)

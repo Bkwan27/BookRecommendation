@@ -302,8 +302,10 @@ class IntentRecommender:
 
 # ------------------------------------------------------------------ CLI
 def plot_tradeoff(curve, modes_val, path):
+    import sys
     import matplotlib
-    matplotlib.use("Agg")
+    if "matplotlib.pyplot" not in sys.modules:    # a script: no display needed. Don't switch a notebook's backend.
+        matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(5.2, 4.2))
     ax.plot([c["recall_cont"] for c in curve], [c["recall_disc"] for c in curve], "-o", ms=3, color="#4C72B0",

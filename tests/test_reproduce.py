@@ -54,6 +54,25 @@ def test_step_arguments_match_the_committed_run(step):
     assert d == {}
 
 
+def test_fetch_checkpoints_replaces_a_corrupt_file(tmp_path, monkeypatch):
+    import hashlib
+    good = b"released checkpoint"
+    monkeypatch.setattr(R, "ROOT", tmp_path)
+    monkeypatch.setattr(R, "CHECKPOINTS", {"lightgcn": ("runs/x", "x.pt", "best.pt", hashlib.sha256(good).hexdigest())})
+    calls = []
+
+    def fake_urlretrieve(url, path):
+        calls.append(url)
+        Path(path).write_bytes(good)
+    monkeypatch.setattr(R.urllib.request, "urlretrieve", fake_urlretrieve)
+    (tmp_path / "runs" / "x").mkdir(parents=True)
+    assert R.fetch_checkpoints(log=lambda *_: None) == {"lightgcn": "runs/x"} and len(calls) == 1
+    ckpt = tmp_path / "runs" / "x" / "best.pt"
+    ckpt.write_bytes(b"truncated")                      # an interrupted or stale copy
+    R.fetch_checkpoints(log=lambda *_: None)
+    assert len(calls) == 2 and ckpt.read_bytes() == good and not ckpt.with_name("best.pt.part").exists()
+
+
 def test_every_step_runs_on_the_synthetic_data(processed_dir, tmp_path, monkeypatch):
     import common.val_split as vs
     monkeypatch.setattr(vs, "SPLIT_DIR", tmp_path / "splits")
