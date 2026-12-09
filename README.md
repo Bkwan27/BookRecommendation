@@ -35,6 +35,8 @@ Test set: all 52,963 readers with at least one liked (4–5 star) book in their 
 
 Every checkpoint, weight and method was chosen on validation readers only, and the test set was evaluated once. The reported method is the validation winner: of the five router configurations we trained, it has the highest validation Recall@20, ahead of each expert alone, the plain average and the tuned weights on the same readers. Its lead over the same router without popularity is within noise (0.0014 on 5,276 readers), so the two are effectively tied. Most of the gain comes from combining models: the plain average of the three graph experts is 23% above the best one alone, and tuned global weights add a little. The learned router beat fixed weights on validation only with EASE as one of its experts and a listwise loss.
 
+**Reproduced on Colab (2026-12-09).** The notebook's §13 re-ran every committed result from the released checkpoints on a Colab T4 (`runs/repro/comparison.json`). The experts, popularity, EASE, the plain averages and the tuned weights reproduce exactly, or to within 1e-5. The learned routers' training isn't deterministic on a GPU, so they don't reproduce exactly: the reported router got 0.0968 (NDCG@20 0.0735) instead of 0.0979. It was again the validation winner, and every configuration selected the same method as before.
+
 ### Notebook results (PyG experts)
 
 The Colab notebook retrains the three graph experts in PyTorch Geometric and runs the same EASE, routers and evaluation. The numbers below are from one full run on a Colab T4 (2026-12-08), on the same split and test readers as above; the results are in `runs/pyg_*` and in the notebook's saved outputs. Every PyG expert has a star-rating head.
@@ -62,7 +64,7 @@ python -m common.process     # raw CSVs -> data/processed/ (about 15 s); prints 
 python -m moe.reproduce      # re-runs every committed result from the released checkpoints
 ```
 
-`moe.reproduce` downloads the three expert checkpoints (SHA-256 checked), re-runs each committed run into `runs/repro/` without overwriting the committed ones, and prints each result next to the committed one. From the checkpoints it takes an estimated 3–4 hours on a T4 GPU, mostly the graph transformer's scoring. `--retrain-experts` retrains the three experts first (a few more hours), and `--steps` runs a subset. The Colab notebook runs end to end on a Colab T4 with the full data (an estimated two hours for §1–12, of which the experts' training took about 35 minutes), and its optional §13 calls `moe.reproduce`. The sections below give the details.
+`moe.reproduce` downloads the three expert checkpoints (SHA-256 checked), re-runs each committed run into `runs/repro/` without overwriting the committed ones, and prints each result next to the committed one. From the checkpoints it took 1 h 56 min on a Colab T4. `--retrain-experts` retrains the three experts first (a few more hours), and `--steps` runs a subset. The Colab notebook runs end to end on a Colab T4 with the full data (an estimated two hours for §1–12, of which the experts' training took about 35 minutes), and its optional §13 calls `moe.reproduce`. The sections below give the details.
 
 ## Repository map
 
@@ -535,11 +537,14 @@ python -m moe.reproduce --steps popularity ease score_matrices score_ease_pop_li
 | `score_matrices` | `runs/moe_scores` (needed by the next five) |
 | `score_3exp_list`, `score_ease_bpr`, `score_ease_list`, `score_ease_list_t05`, `score_ease_pop_list` | `runs/moe_score_*` (PR #8's configs; `ease_pop_list` is the headline, test Recall@20 0.0979) |
 
-- **Cost:** from the released checkpoints, about 3–4 hours on a T4, mostly the graph transformer's scoring
-  (the EASE steps run on the CPU, which is slow on Colab's two cores); retraining the experts adds a few hours.
+- **Cost:** from the released checkpoints, 1 h 56 min on a Colab T4 (2026-12-09). The `moe_router` step took
+  57 min, and EASE 16 min, since it runs on the CPU, which is slow on Colab's two cores. Retraining the experts adds a few hours.
   `comparison.json` is rewritten after every step, so an interrupted run keeps what it finished. The score-router steps hold up to four 2 GB matrices on the GPU.
-- **Expected agreement:** only GPU nondeterminism should move the last digit; retrained experts differ a
-  little more. `runs/moe` was scored with the experts on CUDA and `runs/intents` on CPU; the device isn't one
+- **Agreement** (measured on Colab, 2026-12-09):
+  - Every deterministic step matches the committed run exactly, or to within 1e-5: the experts, popularity, EASE, the averages, the grid weights and the intent modes.
+  - The learned routers' GPU training isn't deterministic. The headline MoE got test Recall@20 0.0968 against 0.0979, `ease_list`'s MoE 0.0942 against 0.0969, and `moe_router`'s MoE 0.0782 against 0.0791.
+  - Every selection matched: each config's selected method, the headline as the validation winner across configs, and uniform as `runs/moe`'s validation winner.
+  - Retrained experts would differ more. `runs/moe` was scored with the experts on CUDA and `runs/intents` on CPU; the device isn't one
   of the reproduced arguments.
 - **Tested:** `tests/test_reproduce.py` checks every step's arguments against the committed `results.json`
   and runs every step end to end on the synthetic data. The notebook's §13 calls the same module.

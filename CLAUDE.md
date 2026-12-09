@@ -1,6 +1,6 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-08.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-09.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
@@ -47,7 +47,9 @@ against it.
   in this file comes from the repository's experts (`lightgcn/`, `pinsage/`, `graphtransformer/`),
   including the headline 0.0979.
   - The notebook's §13 reproduces it, from the released checkpoints or by retraining the experts
-    with the reported runs' arguments.
+    with the reported runs' arguments. On Colab (2026-12-09, from the checkpoints) it got 0.0968,
+    since the router's GPU training isn't deterministic, with the same selections. Everything
+    deterministic matched to within 1e-5.
   - The notebook's own PyG run is a second table (done 2026-12-08: README "Notebook results").
   - The professor confirmed that either a Colab or a repository counts as the code submission, so
     the repository is the fallback.
@@ -60,18 +62,21 @@ against it.
   - GNNExplainer explanations.
 
 ## Summary
-- **Two days to the deadline.** Everything is merged into `main` (2026-12-08): #4, #8 and #12, which
+- **One day to the deadline.** Everything is merged into `main` (2026-12-08): #4, #8 and #12, which
   carries #9 and #10. The PyG Colab notebook passes SMOKE on a GPU, including §13, which reproduces
   every committed result with `moe/reproduce.py`. Its final full-data run on a Colab T4 (2026-12-08,
   per-expert settings) finished with every cell in order. The notebook is committed with those
-  outputs, and the results are in `runs/pyg_*` (see "PyG Colab notebook"). §13 hasn't run on the full
-  data. There is no blog draft in the repository.
+  outputs, and the results are in `runs/pyg_*` (see "PyG Colab notebook"). §13 ran on the full data
+  in a second Colab session (2026-12-09). It reproduces every selection and every deterministic
+  number, and the headline router gets 0.0968 instead of 0.0979 (`runs/repro`). PR #16 carries both
+  runs. There is no blog draft in the repository.
 - **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
   Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
   PRs. Ask Bryan or Derek only for something urgent.
 - **Headline (repository experts):** #8's MoE over the three experts + EASE + popularity is the val
   winner: test Recall@20 0.0979, against 0.0820 for the plain average of the three experts and
-  0.0668 for the best single expert (LightGCN). See "Score-matrix router (#8)".
+  0.0668 for the best single expert (LightGCN). See "Score-matrix router (#8)". The Colab's re-run
+  got 0.0968, again as the val winner.
 - **The plain average beats `moe.train_router`'s learned routers** (`runs/moe`, test 0.0820 against
   0.0791). Per-user routing only helps in #8, and only once EASE is an expert.
 - **Intent modes (#9):** a tuned blend plus a bonus for books by an author or series the reader
@@ -80,11 +85,12 @@ against it.
 - **All three experts have final checkpoints** on the shared split (fingerprint `54afd23cf75a`),
   each selected on `expert_select` val users only. On test they are within 0.003 Recall@20 of each
   other (0.064–0.067), well above popularity (0.040). EASE alone gets 0.0794, above all three.
-- **No open PRs.** See "Branches and PRs".
+- **Open PR: #16** (`sacha/colab-full-run`): the notebook with the full run's and §13's outputs,
+  `runs/pyg_*` and `runs/repro`. Waiting for Sacha's approval to merge.
 
 ## Branches and PRs
 
-| PR | Branch → base | Author | What | State (2026-12-08) |
+| PR | Branch → base | Author | What | State (2026-12-09) |
 |---|---|---|---|---|
 | #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (val roles, shared loss and negatives, router, one-pass evaluation) and all the expert work (#5–#7) | Merged 2026-12-08 (`d1c973d`) |
 | #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE, rescore on the final checkpoints; contains #4 | Merged 2026-12-08. Its description still shows the old numbers |
@@ -93,6 +99,8 @@ against it.
 | #11 | `bkwan/colab-pyg` → `derek/colab-pyg` | Bryan | Same branch as #12, against `derek/colab-pyg` | Closed 2026-12-08: duplicate of #12 |
 | #12 | `bkwan/colab-pyg` → `main` | Bryan, Sacha | #9 and #10 (merged by Bryan, `9a25d5d`), notebook §9 and §13, RP3β, and Sacha's review and pre-run fixes | Merged 2026-12-08 |
 | #5–#7 | into `derek/moe-shared` | Derek, Sacha | LightGCN and PinSAGE selection, final expert runs | Merged 2026-12-03 |
+| #14, #15 | `sacha/final-checks`, `sacha/final-settings` → `main` | Sacha | Final pre-run review fixes; per-expert lr and epochs | Merged 2026-12-08 |
+| #16 | `sacha/colab-full-run` → `main` | Sacha | The executed notebook (full run + §13), `runs/pyg_*`, `runs/repro` | Open |
 
 **How it was merged:** merging #9 on its own would have conflicted with #8 in the README. #12
 (`bkwan/colab-pyg`) contains #9 and #10 with Bryan's resolution, so it was merged instead, and #9,
@@ -268,6 +276,17 @@ Test is all test users.
   per-user routing helps once EASE is an expert. `moe.train_router` has neither; #8 has both.
 - **RP3β** (`moe/score_rp3beta.py`, `runs/moe_score_rp3_sweep.sh`, on `bkwan/colab-pyg`) hasn't run
   on the full data.
+- **Reproduced on Colab** (notebook §13, 2026-12-09, `runs/repro`):
+  - The grid weights, uniform averages, experts and EASE match exactly in every config.
+  - The MoE's training isn't deterministic on a GPU:
+    - `ease_pop_list` picked epoch 9 instead of 13: selection val 0.1642 (committed 0.1641), test
+      0.0968 (committed 0.0979), N@20 0.0735 (committed 0.0749);
+    - `ease_list` picked epoch 4 instead of 14 (early stopping ended it at epoch 9): selection val
+      0.1591, test 0.0942 (committed 0.0969).
+  - Every config selected the same method, and `ease_pop_list`'s MoE is again the val winner across
+    configs, now by a clearer margin (0.0051).
+  - One re-run moved the headline by 0.0011 test Recall@20 and `ease_list` by 0.0027. That's a rough
+    size for the run-to-run noise, from two runs only.
 
 ## Intent modes (#9, Derek, `runs/intents`)
 `moe/intents.py` adds user-facing modes on top of the router. Each mode is a fixed weighting of the
@@ -403,8 +422,21 @@ and `moe/`.
     Colab's RAM isn't the limit.
   - §11: GNNExplainer over all 6.6M directed edges peaks at 10.8 GiB.
 - **Runtime:** the experts' training took about 35 min (from the per-epoch times). The whole of
-  §1–12 is estimated at about 2 h, but nobody timed it. §13 adds an estimated 3–4 h from the
-  released checkpoints (more with retraining; its EASE steps run on the CPU), not measured.
+  §1–12 is estimated at about 2 h, but nobody timed it. §13's steps took 1 h 56 min from the released
+  checkpoints: `moe_router` 57 min, EASE 16 min on the CPU, the rest 2–12 min each. Retraining would
+  add more.
+- **§13 on the full data** (Sacha, second Colab T4 session, 2026-12-09; `main` at `5c0f3ca`):
+  - The session ran §1–2, then §13 with `REPRODUCE = True` and `REGENERATE_FIGURES = True`, then §14.
+  - The checkpoints downloaded and verified. All 58 tests passed again.
+  - Every deterministic number matched to within 1e-5: the experts (0.0668 / 0.0640 / 0.0640, so
+    Colab rebuilds the same book features), popularity, EASE (λ = 300), the averages, the grid
+    weights and the intent modes.
+  - The learned routers differ, since their GPU training isn't deterministic: `moe_router`'s MoE
+    0.0782 (committed 0.0791); the score-router MoEs as in "Score-matrix router (#8)". Every
+    selection matched.
+  - The four figure scripts ran without errors.
+  - The committed notebook carries this session's §13 outputs, with both flags back at `False`
+    and the cell's runtime comment updated. Its `runs/repro` (no checkpoints) is committed.
 - **Final pre-run review (2026-12-08):** an independent review of the notebook and
   `moe/reproduce.py` found one blocker, fixed. §13 used `pd` before §10 imports it, so it failed in a
   fresh session; pandas is now imported in §1, and a fresh-session SMOKE check (§1–2, §13, §14)
@@ -416,9 +448,8 @@ and `moe/`.
   - `moe.intents` no longer switches a notebook's plotting backend;
   - the memory and time notes are corrected;
   - §10 prints coverage, and the EASE in §8 vs. §9 is explained.
-  The full run settled the split: Colab's library versions rebuild it exactly (§2), and EASE and
-  popularity match the committed runs. Whether they rebuild the same item features would show only
-  in §13's comparison, which hasn't run on the full data.
+  The full runs settled it: Colab's library versions rebuild the same split (§2) and the same book
+  features (§13: all three experts' test numbers match exactly).
 - **Sacha checked Bryan's merge** (2026-12-08):
   - all of #10 and #8 are in, with no conflict markers;
   - Derek's code files are byte-identical;
@@ -463,15 +494,14 @@ they need regenerating from the notebook's outputs.
 ## Next steps (deadline 2026-12-10, 11:59pm PT; in priority order)
 1. **Full Colab run on a T4:** done (2026-12-08). The executed notebook and `runs/pyg_*` are
    committed.
-   - **Next, if a T4 session is free: run §13 on the full data** (`REPRODUCE = True`; an estimated
-     3–4 h).
-   - Run it in a fresh session: the code cells of §1–2, then §13, then §14.
-   - It is the Colab's only reproduction of the blog's headline (0.0979), and it has only run in
-     SMOKE mode.
-   - Commit its `comparison.json` and copy §13's cell outputs into the committed notebook. That
-     cell's code is the same, so the §1–12 outputs stay valid.
+   - §13 on the full data: done (2026-12-09), committed in #16 (`runs/repro`, and §13's outputs in
+     the notebook).
+   - Merge #16 once Sacha approves. The Colab link opens `main`, so the saved outputs show only
+     after the merge.
 2. **Which numbers the blog reports:**
-   - The headline is the repository run.
+   - The headline is the repository run: 0.0979. The Colab's §13 re-run got 0.0968 with the same
+     selections. Report 0.0979 and say that a re-run gives 0.0968, because the router's GPU training
+     isn't deterministic. That keeps the blog consistent with what the Colab shows.
    - The notebook's PyG run is the second table (README "Notebook results"). It shows the same
      conclusion with weaker experts: combining models gives most of the gain.
    - The per-user router's gain over tuned weights isn't stable there. Say so, rather than claim the

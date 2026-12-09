@@ -1,0 +1,240 @@
+[
+  {
+    "step": "popularity",
+    "metric": "test R@20",
+    "reproduced": 0.039894112214836304,
+    "committed": 0.03989411423155596,
+    "diff": -2.0167196593257053e-09
+  },
+  {
+    "step": "ease",
+    "metric": "lambda (chosen on expert_select)",
+    "reproduced": 300.0,
+    "committed": 300.0,
+    "diff": 0.0
+  },
+  {
+    "step": "ease",
+    "metric": "test R@20",
+    "reproduced": 0.0793636292219162,
+    "committed": 0.0793636292219162,
+    "diff": 0.0
+  },
+  {
+    "step": "moe_router",
+    "metric": "test R@20, uniform",
+    "reproduced": 0.08201255649328232,
+    "committed": 0.08201256394386292,
+    "diff": -7.450580596923828e-09
+  },
+  {
+    "step": "moe_router",
+    "metric": "test R@20, moe",
+    "reproduced": 0.07822295278310776,
+    "committed": 0.07907655835151672,
+    "diff": -0.0008536055684089661
+  },
+  {
+    "step": "moe_router",
+    "metric": "test R@20, router_counts",
+    "reproduced": 0.07847969233989716,
+    "committed": 0.07845862954854965,
+    "diff": 2.1062791347503662e-05
+  },
+  {
+    "step": "moe_router",
+    "metric": "val R@20 (all router_tune), uniform",
+    "reproduced": 0.13509823381900787,
+    "committed": 0.13509823381900787,
+    "diff": 0.0
+  },
+  {
+    "step": "moe_router",
+    "metric": "val R@20 (all router_tune), moe",
+    "reproduced": 0.12662525475025177,
+    "committed": 0.12704646587371826,
+    "diff": -0.0004212111234664917
+  },
+  {
+    "step": "intents",
+    "metric": "test R@20 all, uniform",
+    "reproduced": 0.08201255649328232,
+    "committed": 0.08201374113559723,
+    "diff": -1.1846423149108887e-06
+  },
+  {
+    "step": "intents",
+    "metric": "test R@20 all, balanced_bonus",
+    "reproduced": 0.08674636483192444,
+    "committed": 0.08674372732639313,
+    "diff": 2.637505531311035e-06
+  },
+  {
+    "step": "intents",
+    "metric": "test R@20 cont, familiar",
+    "reproduced": 0.1543862521648407,
+    "committed": 0.15437652170658112,
+    "diff": 9.73045825958252e-06
+  },
+  {
+    "step": "intents",
+    "metric": "test R@20 cont, continuation_first",
+    "reproduced": 0.1709362119436264,
+    "committed": 0.1709291934967041,
+    "diff": 7.018446922302246e-06
+  },
+  {
+    "step": "intents",
+    "metric": "test R@20 disc, discover",
+    "reproduced": 0.08827558159828186,
+    "committed": 0.08827558904886246,
+    "diff": -7.450580596923828e-09
+  },
+  {
+    "step": "intents",
+    "metric": "test R@20 disc, uniform_filtered",
+    "reproduced": 0.08938044309616089,
+    "committed": 0.08937762677669525,
+    "diff": 2.816319465637207e-06
+  },
+  {
+    "step": "score_3exp_list",
+    "metric": "selected method",
+    "reproduced": "router:grid",
+    "committed": "router:grid",
+    "diff": null
+  },
+  {
+    "step": "score_3exp_list",
+    "metric": "test R@20, selected method",
+    "reproduced": 0.0839054211974144,
+    "committed": 0.0839054211974144,
+    "diff": 0.0
+  },
+  {
+    "step": "score_3exp_list",
+    "metric": "test R@20, grid weights",
+    "reproduced": 0.0839054211974144,
+    "committed": 0.0839054211974144,
+    "diff": 0.0
+  },
+  {
+    "step": "score_3exp_list",
+    "metric": "test R@20, uniform average",
+    "reproduced": 0.08201255649328232,
+    "committed": 0.08201255649328232,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_bpr",
+    "metric": "selected method",
+    "reproduced": "router:grid",
+    "committed": "router:grid",
+    "diff": null
+  },
+  {
+    "step": "score_ease_bpr",
+    "metric": "test R@20, selected method",
+    "reproduced": 0.0889848843216896,
+    "committed": 0.0889848843216896,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_bpr",
+    "metric": "test R@20, grid weights",
+    "reproduced": 0.0889848843216896,
+    "committed": 0.0889848843216896,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_bpr",
+    "metric": "test R@20, uniform average",
+    "reproduced": 0.08241285383701324,
+    "committed": 0.08241285383701324,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_list",
+    "metric": "selected method",
+    "reproduced": "moe",
+    "committed": "moe",
+    "diff": null
+  },
+  {
+    "step": "score_ease_list",
+    "metric": "test R@20, selected method",
+    "reproduced": 0.09416469931602478,
+    "committed": 0.09686945378780365,
+    "diff": -0.0027047544717788696
+  },
+  {
+    "step": "score_ease_list",
+    "metric": "test R@20, grid weights",
+    "reproduced": 0.0889848843216896,
+    "committed": 0.0889848843216896,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_list",
+    "metric": "test R@20, uniform average",
+    "reproduced": 0.08241285383701324,
+    "committed": 0.08241285383701324,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_list_t05",
+    "metric": "selected method",
+    "reproduced": "router:grid",
+    "committed": "router:grid",
+    "diff": null
+  },
+  {
+    "step": "score_ease_list_t05",
+    "metric": "test R@20, selected method",
+    "reproduced": 0.0889848843216896,
+    "committed": 0.0889848843216896,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_list_t05",
+    "metric": "test R@20, grid weights",
+    "reproduced": 0.0889848843216896,
+    "committed": 0.0889848843216896,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_list_t05",
+    "metric": "test R@20, uniform average",
+    "reproduced": 0.08241285383701324,
+    "committed": 0.08241285383701324,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_pop_list",
+    "metric": "selected method",
+    "reproduced": "moe",
+    "committed": "moe",
+    "diff": null
+  },
+  {
+    "step": "score_ease_pop_list",
+    "metric": "test R@20, selected method",
+    "reproduced": 0.09675676375627518,
+    "committed": 0.09788104146718979,
+    "diff": -0.0011242777109146118
+  },
+  {
+    "step": "score_ease_pop_list",
+    "metric": "test R@20, grid weights",
+    "reproduced": 0.08749046921730042,
+    "committed": 0.08749046921730042,
+    "diff": 0.0
+  },
+  {
+    "step": "score_ease_pop_list",
+    "metric": "test R@20, uniform average",
+    "reproduced": 0.08027324825525284,
+    "committed": 0.08027324825525284,
+    "diff": 0.0
+  }
+]
