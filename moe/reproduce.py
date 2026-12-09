@@ -17,8 +17,9 @@ Steps, in order (``DEFAULT_STEPS``):
     score_matrices       runs/moe_scores                score matrices of the three experts + EASE
     score_<config>       runs/moe_score_<config>        moe.train_score_router, one per config (#8)
 
-Run from the repository root. From the released checkpoints all steps take about 3 hours on a T4
-(mostly the graph transformer's scoring); retraining the experts adds a few hours. Only GPU
+Run from the repository root. From the released checkpoints all steps take about 3–4 hours on a T4
+(mostly the graph transformer's scoring; the EASE steps run on the CPU, which is slow on Colab's two
+cores); retraining the experts adds a few hours. ``comparison.json`` is rewritten after every step. Only GPU
 nondeterminism should move the last digit, and retrained experts differ a little more. ``moe_router``
 and ``intents`` were run with the experts on CUDA and on CPU respectively; the device is not part of the
 reproduced arguments.
@@ -101,17 +102,31 @@ def train_experts(processed: str, out: Path, device: str, tiny: bool, log=print)
     return dirs
 
 
+def _download(asset: str, dest: Path, log=print) -> None:
+    """Download to <dest>.part and rename, so an interrupted download never leaves a broken <dest>."""
+    part = dest.with_name(dest.name + ".part")
+    log(f"[repro] downloading {asset}")
+    urllib.request.urlretrieve(RELEASE + asset, part)
+    part.replace(dest)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def fetch_checkpoints(log=print) -> dict[str, str]:
-    """Put the released checkpoints next to their committed results.json and check their SHA-256."""
+    """Put the released checkpoints next to their committed results.json and check their SHA-256.
+    A missing file is downloaded; a file with the wrong hash (stale or corrupted) is downloaded again once."""
     dirs = {}
     for name, (run_dir, asset, fname, sha) in CHECKPOINTS.items():
         dest = ROOT / run_dir / fname
         if not dest.exists():
-            log(f"[repro] downloading {asset}")
-            urllib.request.urlretrieve(RELEASE + asset, dest)
-        got = hashlib.sha256(dest.read_bytes()).hexdigest()
-        if got != sha:
-            raise ValueError(f"{dest}: SHA-256 {got} != {sha} (release notes)")
+            _download(asset, dest, log)
+        if _sha256(dest) != sha:
+            log(f"[repro] {dest} doesn't match the release's SHA-256; replacing it with the released file")
+            _download(asset, dest, log)
+            if _sha256(dest) != sha:
+                raise ValueError(f"{dest}: SHA-256 {_sha256(dest)} != {sha} (release notes), even after a fresh download")
         dirs[name] = run_dir
     log("[repro] checkpoints in place and verified")
     return dirs
@@ -251,21 +266,27 @@ def run(steps=None, *, processed_dir="data/processed", out="runs/repro", retrain
     out, processed = Path(out), str(processed_dir)
     out.mkdir(parents=True, exist_ok=True)
     rows, experts = [], {}
-    if retrain_experts or tiny:
+    save = lambda: (out / "comparison.json").write_text(json.dumps(rows, indent=2))   # after every step
+    needs_experts = bool(NEEDS_EXPERTS & set(steps))
+    if needs_experts and (retrain_experts or tiny):
         experts = train_experts(processed, out, device, tiny, log)
         for name, d in experts.items():
             rows += compare(name, d)
-    elif NEEDS_EXPERTS & set(steps):
+        save()
+    elif needs_experts:
         experts = fetch_checkpoints(log)
+    elif retrain_experts:
+        log("[repro] no requested step uses the experts, so they are not retrained")
     for step in steps:
         t = time.time()
         log(f"[repro] {step}: reproducing {COMMITTED_DIR[step]}")
         rows += compare(step, run_step(step, processed, experts, out, device, tiny))
+        save()
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
         log(f"[repro] {step}: done ({time.time() - t:.0f}s)")
-    (out / "comparison.json").write_text(json.dumps(rows, indent=2))
+    save()
     return rows
 
 

@@ -390,7 +390,7 @@ The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run th
 
 ## The PyG Colab notebook (`notebooks/book_recommendation_pyg.ipynb`)
 
-The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, with a comment on every step. Open it in Colab with a GPU runtime and run all cells: [open in Colab](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb) (works once the notebook is on `main`). It clones the branch set in §1 (`bkwan/colab-pyg` until the PRs merge, then `main`), installs `torch_geometric==2.8.1` (the tested version) and uses the shared `common/` and `moe/` code.
+The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, with a comment on every step. Open it in Colab with a GPU runtime and run all cells: [open in Colab](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb). It clones `main`, installs `torch_geometric==2.8.1` (the tested version) and uses the shared `common/` and `moe/` code.
 
 | § | What | PyG |
 |---|---|---|
@@ -408,7 +408,7 @@ The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, wi
 
 - **One training loop:** all three PyG experts share it. Each step samples users and some of their train ratings as targets, removes those target edges from message passing, and applies `common.losses.shared_objective`. Every expert has a rating head, so the router's star mixing is trainable.
 - **Selection:** checkpoints are chosen on `expert_select` users, and each run writes `runs/pyg_<expert>/results.json` with the fingerprint and `select_role`.
-- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. It holds every expert's matrix on the GPU (popularity is a single row): about 8.5 GB for the default five-expert config, the reported one, and 10.7 GB with `USE_RP3BETA = True` (RP3β hasn't run on the full data). Its expert-alone test numbers are printed next to §5–7's as a cross-check.
+- **Score-matrix router (§9):** the PyG experts' score matrices go to `runs/pyg_scores/` (2 GB each, gitignored) and the router to `runs/pyg_score_router/`. It holds every expert's matrix on the GPU (popularity is a single row): about 8 GiB for the default five-expert config (the reported one), plus about 3 GiB of working memory for the router's test passes and about 1 GiB still held from §5–8: about 12 GiB of a T4's ~14.7 GiB. `USE_RP3BETA = True` adds 2 GiB, which probably doesn't fit on a T4 (RP3β hasn't run on the full data). Its expert-alone test numbers are printed next to §5–7's as a cross-check.
 - **Smoke run:** `SMOKE=1` runs the notebook on tiny synthetic data in about a minute, with all outputs in a temporary directory instead of `runs/` (`SMOKE=1 jupyter nbconvert --to notebook --execute notebooks/book_recommendation_pyg.ipynb`).
 - **Overrides:** `NB_OVERRIDES='{"epochs": 1, "max_steps_per_epoch": 10}'` shortens training for a real-data check.
 - **GPU check:** on Colab the setup cell stops if the runtime has no GPU, and each training section prints its peak GPU memory (`gpu_mem`). Run SMOKE on a GPU as well as on a CPU: some device bugs only show on a GPU.
@@ -449,8 +449,9 @@ python -m moe.reproduce --steps popularity ease score_matrices score_ease_pop_li
 | `score_matrices` | `runs/moe_scores` (needed by the next five) |
 | `score_3exp_list`, `score_ease_bpr`, `score_ease_list`, `score_ease_list_t05`, `score_ease_pop_list` | `runs/moe_score_*` (PR #8's configs; `ease_pop_list` is the headline, test Recall@20 0.0979) |
 
-- **Cost:** from the released checkpoints, about 3 hours on a T4, mostly the graph transformer's scoring;
-  retraining the experts adds a few hours. The score-router steps hold up to four 2 GB matrices on the GPU.
+- **Cost:** from the released checkpoints, about 3–4 hours on a T4, mostly the graph transformer's scoring
+  (the EASE steps run on the CPU, which is slow on Colab's two cores); retraining the experts adds a few hours.
+  `comparison.json` is rewritten after every step, so an interrupted run keeps what it finished. The score-router steps hold up to four 2 GB matrices on the GPU.
 - **Expected agreement:** only GPU nondeterminism should move the last digit; retrained experts differ a
   little more. `runs/moe` was scored with the experts on CUDA and `runs/intents` on CPU; the device isn't one
   of the reproduced arguments.

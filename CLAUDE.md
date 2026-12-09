@@ -235,7 +235,7 @@ section on it. Sacha approved it on 2026-12-06, after the cross-check below.
   `train_score_router` refuses any expert not selected on `expert_select`.
 - **The sweep** is `runs/moe_score_sweep.sh`: it rescores the three experts, then EASE, then trains
   the five router configs below (`slurm/expert.sbatch` on the cluster).
-- **Not reportable:** #8's PR description still shows numbers from old expert runs that selected
+- **Not reportable:** #8's first description showed numbers from old expert runs that selected
   on all val users (0.0866 for grid weights, 0.0830 for uniform). They are superseded by the
   table below.
 
@@ -340,8 +340,8 @@ and `moe/`.
     - a header comment on every code cell, and docstrings on the expert classes;
     - a constant-rating RMSE/accuracy row in §12;
     - "which numbers are which" in the overview, and 0.0803 vs. 0.0820 labelled in §8.
-- **Local GPU:** the GTX 1660 Ti (6 GB) can't run the full notebook. §9 alone needs ~8.5 GB of
-  score matrices on the GPU, and RAM is too tight to keep them on the CPU. Use a T4 or the GCP
+- **Local GPU:** the GTX 1660 Ti (6 GB) can't run the full notebook. §9 alone needs ~12 GiB on the
+  GPU (8 GiB of score matrices + router working memory), and RAM is too tight to keep them on the CPU. Use a T4 or the GCP
   credits. The repository trainers do run locally.
 - **Link:**
   <https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb>.
@@ -351,12 +351,26 @@ and `moe/`.
     edges), plus DropEdge (keep 0.5) in training. About 5 GB for backward, down from about 29 GB
     on the full graph.
   - §9: by default four full score matrices on the GPU (popularity is a single row), about
-    8.5 GB; 10.7 GB with `USE_RP3BETA = True`. On top of that, about 2 GB is still held from §5–8,
-    plus about 1.2 GB for the grid search's standardized scores. The matrices stream from disk, so
+    8 GiB. On top of that comes about 3 GiB of router working memory (the test passes build
+    `[512, 9996, 64]` hidden layers) and about 1 GiB still held from §5–8: about 12 GiB of ~14.7 GiB.
+    `USE_RP3BETA = True` adds 2 GiB and probably doesn't fit. The matrices stream from disk, so
     Colab's RAM isn't the limit.
-  - §11: GNNExplainer over all 6.6M directed edges hasn't been measured.
-- **Runtime:** estimated at about 2 h for §1–12, plus about 3 h for §13 from the released
-  checkpoints (more with retraining). Not measured.
+  - §11: GNNExplainer over all 6.6M directed edges: an estimated 8–10 GiB peak, not measured.
+- **Runtime:** estimated at about 2 h for §1–12, plus 3–4 h for §13 from the released checkpoints
+  (more with retraining; its EASE steps run on the CPU). Not measured.
+- **Final pre-run review (2026-12-08):** an independent review of the notebook and
+  `moe/reproduce.py` found one blocker, fixed. §13 used `pd` before §10 imports it, so it failed in a
+  fresh session; pandas is now imported in §1, and a fresh-session SMOKE check (§1–2, §13, §14)
+  passes. Also fixed:
+  - re-running the setup cell no longer clones a nested copy (absolute `/content/BookRecommendation`);
+  - the data path is relative, so results files record no local path;
+  - interrupted checkpoint downloads are retried (`.part` + rename, re-download on a bad hash);
+  - `comparison.json` is saved after every step;
+  - `moe.intents` no longer switches a notebook's plotting backend;
+  - the memory and time notes are corrected;
+  - §10 prints coverage, and the EASE in §8 vs. §9 is explained.
+  Only the real run can settle Colab's runtimes and whether Colab's library versions rebuild the
+  same split (checked loudly in §2) and item features (a mismatch would show in §13's comparison).
 - **Sacha checked Bryan's merge** (2026-12-08):
   - all of #10 and #8 are in, with no conflict markers;
   - Derek's code files are byte-identical;
@@ -376,10 +390,11 @@ All fixed on `bkwan/colab-pyg` and merged with #12:
   - "Best single GNN expert" in `router_comparison.png`.
   - A note on `habit_vs_change.png` that its readers are picked extremes.
   - 0.0803 vs. 0.0820 labelled in the notebook.
-- **Still open:**
-  - `figures/pipeline.png` / `.svg` need re-rendering from the updated `pipeline.dot`. Graphviz
-    (`dot`) isn't installed on Sacha's machine; Colab's §13 figure cell renders it if `dot` is there.
-  - #8's PR description still shows the old numbers and "pending" rows.
+- **Also done:**
+  - `figures/pipeline.png` / `.svg` were re-rendered with Graphviz 16 (installed on Sacha's
+    machine; on Windows run the script with `C:\Program Files\Graphviz\bin` on `PATH`). The data
+    node now says "1–5 stars", since the Windows font has no ★ glyph.
+  - #8's title and description now show the rescored results (2026-12-08).
 
 ## Blog figures (`figures/`)
 Built from committed runs by `figures/make_*.py`:
@@ -411,8 +426,7 @@ they need regenerating from the notebook's outputs.
    notebook's PyG run as a second table if it finishes by Wed 2026-12-09, 8pm PT. §13 is the
    Colab's reproduction of the headline. If the Colab doesn't run end to end by then, the blog links
    the repository only.
-3. **Reviews and merges:** done (2026-12-08). Left: re-render `pipeline.png`, and #8's PR
-   description.
+3. **Reviews and merges:** done (2026-12-08).
 4. **Write the blog post (50 points).**
    - One person owns the Medium draft; the others can write in a shared Google Doc first (handout
      §4.3).
