@@ -315,9 +315,26 @@ and `moe/`.
 | 13 | Optional (`REPRODUCE = True`): reproduce every committed result with `moe/reproduce.py`, from `checkpoints-v1` or retrained; regenerate `figures/` | |
 | 14 | Zip and download the run outputs | |
 
-- **Status:** the SMOKE run passes on CPU and on a GPU, but the notebook has **never run on the
-  full data**. The cluster's GPU jobs failed with signal 53 (2026-12-05/06), and nobody has run it on
-  Colab yet, so there are no PyG numbers.
+- **First full-data run** (Sacha, Colab T4, 2026-12-08 evening; `main` at `fc7e4e5`, every expert at
+  lr 1e-3 for 20 epochs):
+  - The §2 test cell passed all 58 tests on Colab, including the real-data split check.
+  - The experts trained without memory problems, but all were undertrained:
+
+    | Expert | s/epoch | GPU peak | Val R@20 (epoch 4 → 20) | Test R@20 |
+    |---|---|---|---|---|
+    | LightGCN | 19 | 4.0 GiB | 0.0483 → 0.0491, flat | 0.0404 (≈ popularity, 0.0399) |
+    | GraphSAGE | 10 | 1.7 GiB | 0.0549 → 0.0754, rising | 0.0529 |
+    | Graph transformer | 14 | 4.3 GiB | 0.0444 → 0.0611, rising | 0.0443 |
+  - The graph transformer passes messages over 1,596,364 of the 4,766,464 train ratings.
+  - Local diagnosis (same notebook code, 8 epochs, val on the same `expert_select` sample):
+    - LightGCN's plateau is its learning rate, not the loss. With the ranking loss alone, val was
+      0.0500 → 0.0507; at lr 1e-2, 0.0654 → 0.0728 → 0.0754 (epoch 12); at 3e-2, 0.0719 → 0.0740.
+    - GraphSAGE at 3e-3: 0.0595 → 0.0682, against 0.0549 → 0.0632 at 1e-3.
+  - The notebook now sets per-expert `expert_lr` / `expert_epochs`: LightGCN 1e-2 × 40, GraphSAGE
+    3e-3 × 40, graph transformer 1e-3 × 60 (about 35 min of expert training). That run is the one
+    to submit.
+  - Local experiments at this scale exhaust Sacha's RAM (the GPU spills into system memory), so
+    don't run more of them locally.
 - **Pre-run review fixes (Sacha, 2026-12-08):**
   - **§6 device bug:** GraphSAGE's lazy-initialization pass ran a CPU model on the GPU graph that §5
     left behind. The CPU-only SMOKE runs couldn't show it; on Colab it would have crashed after
