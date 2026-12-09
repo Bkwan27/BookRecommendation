@@ -33,7 +33,7 @@ def build_dot() -> str:
          '  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.55, bgcolor="white", pad=0.3];',
          '  node  [fontname="Helvetica", fontsize=12];',
          '  edge  [color="#555555", arrowsize=0.7, penwidth=1.2];']
-    L.append('  data ' + node(['<b>goodbooks-10k</b>', '53k readers · 10k books', '6M ratings (1–5★)'], "#F2F2F2") + ';')
+    L.append('  data ' + node(['<b>goodbooks-10k</b>', '53k readers · 10k books', '6M ratings, 1–5 stars'], "#F2F2F2") + ';')
     L.append('  split ' + node(['<b>shared pipeline</b>', 'per-reader time split 80/10/10',
                                 'leak-free book features', 'fingerprint 54afd23cf75a'], "#F2F2F2") + ';')
     L.append('  ugraph ' + node(['<b>user–book graph</b>', 'train ratings as edges', 'stars on edges'], "#EAEAF2") + ';')

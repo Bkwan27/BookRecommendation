@@ -2,7 +2,7 @@ digraph G {
   graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.55, bgcolor="white", pad=0.3];
   node  [fontname="Helvetica", fontsize=12];
   edge  [color="#555555", arrowsize=0.7, penwidth=1.2];
-  data [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#F2F2F2" color="#333333" style="rounded"><tr><td align="center"><b>goodbooks-10k</b></td></tr><tr><td align="center">53k readers · 10k books</td></tr><tr><td align="center">6M ratings (1–5★)</td></tr></table>>];
+  data [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#F2F2F2" color="#333333" style="rounded"><tr><td align="center"><b>goodbooks-10k</b></td></tr><tr><td align="center">53k readers · 10k books</td></tr><tr><td align="center">6M ratings, 1–5 stars</td></tr></table>>];
   split [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#F2F2F2" color="#333333" style="rounded"><tr><td align="center"><b>shared pipeline</b></td></tr><tr><td align="center">per-reader time split 80/10/10</td></tr><tr><td align="center">leak-free book features</td></tr><tr><td align="center">fingerprint 54afd23cf75a</td></tr></table>>];
   ugraph [shape=plain label=<<table border="1" cellborder="0" cellspacing="0" cellpadding="6" bgcolor="#EAEAF2" color="#333333" style="rounded"><tr><td align="center"><b>user–book graph</b></td></tr><tr><td align="center">train ratings as edges</td></tr><tr><td align="center">stars on edges</td></tr></table>>];
   subgraph cluster_experts { label=<<b>frozen experts</b>>; fontsize=13; style="rounded,dashed"; color="#999999";
