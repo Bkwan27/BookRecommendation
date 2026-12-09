@@ -326,6 +326,20 @@ and `moe/`.
     | GraphSAGE | 10 | 1.7 GiB | 0.0549 → 0.0754, rising | 0.0529 |
     | Graph transformer | 14 | 4.3 GiB | 0.0444 → 0.0611, rising | 0.0443 |
   - The graph transformer passes messages over 1,596,364 of the 4,766,464 train ratings.
+  - **§8–§14 ran end to end, with every cell executed in order.** GPU peaks: §8 4.1 GiB, §9
+    12.0 GiB (the estimate was ~12), §11 10.8 GiB, all under a T4's ~14.7. §9's cross-checks
+    matched exactly, and §14 wrote a 40.6 MB zip.
+  - **Test R@20 with these undertrained experts:**
+    - EASE 0.0794 (the same as the repository's);
+    - §8: uniform over the four experts 0.0791, MoE 0.0826, oracle 0.1279;
+    - §9: grid weights 0.0817; the val winner is the MoE at **0.0948** (repository: 0.0979), with
+      grid weights LightGCN 0, GraphSAGE 0.3, graph transformer 0.5, EASE 0.2;
+    - §10: `balanced_bonus` 0.0842 (β = 1.5), `familiar` = EASE alone.
+  - **§11's top three "because you read" books scored 1.81, 1.80 and 1.79**, nearly tied, against
+    a LightGCN that was then at popularity's level. §11 now also prints the median mask over the
+    reader's books.
+  - These outputs are in Sacha's `colab_results.zip` (gitignored) and aren't committed; the
+    rerun replaces them.
   - Local diagnosis (same notebook code, 8 epochs, val on the same `expert_select` sample):
     - LightGCN's plateau is its learning rate, not the loss. With the ranking loss alone, val was
       0.0500 → 0.0507; at lr 1e-2, 0.0654 → 0.0728 → 0.0754 (epoch 12); at 3e-2, 0.0719 → 0.0740.
