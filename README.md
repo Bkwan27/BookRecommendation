@@ -14,7 +14,6 @@ A mixture-of-experts router combines their scores (plus a popularity score), wit
 
 - [Colab notebook](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb): rebuilds the pipeline in PyTorch Geometric. Its PyG experts are trained in the notebook, so its numbers differ from the table below, which uses the repository's experts; the notebook's §13 reproduces the table. The notebook is saved with the outputs of a full run on a Colab T4 (see "Notebook results" below).
 - [Released checkpoints](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1) of the three graph experts.
-- Blog post: (link to be added)
 
 ## Results
 
