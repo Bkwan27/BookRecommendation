@@ -68,8 +68,9 @@ against it.
   per-expert settings) finished with every cell in order. The notebook is committed with those
   outputs, and the results are in `runs/pyg_*` (see "PyG Colab notebook"). §13 ran on the full data
   in a second Colab session (2026-12-09). It reproduces every selection and every deterministic
-  number, and the headline router gets 0.0968 instead of 0.0979 (`runs/repro`). PR #16 carries both
-  runs. There is no blog draft in the repository.
+  number, and the headline router gets 0.0968 instead of 0.0979 (`runs/repro`). Both runs are on
+  `main` (#16, merged 2026-12-09), so the Colab link opens the notebook with its saved outputs. There
+  is no blog draft in the repository.
 - **Who does what (from 2026-12-08):** Sacha is the only one working on the code, with Claude Code;
   Bryan and Derek write the blog post. Sacha makes the open review fixes and approves and merges the
   PRs. Ask Bryan or Derek only for something urgent.
@@ -85,8 +86,7 @@ against it.
 - **All three experts have final checkpoints** on the shared split (fingerprint `54afd23cf75a`),
   each selected on `expert_select` val users only. On test they are within 0.003 Recall@20 of each
   other (0.064–0.067), well above popularity (0.040). EASE alone gets 0.0794, above all three.
-- **Open PR: #16** (`sacha/colab-full-run`): the notebook with the full run's and §13's outputs,
-  `runs/pyg_*` and `runs/repro`. Waiting for Sacha's approval to merge.
+- **No open PRs.** See "Branches and PRs".
 
 ## Branches and PRs
 
@@ -100,7 +100,7 @@ against it.
 | #12 | `bkwan/colab-pyg` → `main` | Bryan, Sacha | #9 and #10 (merged by Bryan, `9a25d5d`), notebook §9 and §13, RP3β, and Sacha's review and pre-run fixes | Merged 2026-12-08 |
 | #5–#7 | into `derek/moe-shared` | Derek, Sacha | LightGCN and PinSAGE selection, final expert runs | Merged 2026-12-03 |
 | #14, #15 | `sacha/final-checks`, `sacha/final-settings` → `main` | Sacha | Final pre-run review fixes; per-expert lr and epochs | Merged 2026-12-08 |
-| #16 | `sacha/colab-full-run` → `main` | Sacha | The executed notebook (full run + §13), `runs/pyg_*`, `runs/repro` | Open |
+| #16 | `sacha/colab-full-run` → `main` | Sacha | The executed notebook (full run + §13), `runs/pyg_*`, `runs/repro` | Merged 2026-12-09 (`4eda948`) |
 
 **How it was merged:** merging #9 on its own would have conflicted with #8 in the README. #12
 (`bkwan/colab-pyg`) contains #9 and #10 with Bryan's resolution, so it was merged instead, and #9,
@@ -494,10 +494,8 @@ they need regenerating from the notebook's outputs.
 ## Next steps (deadline 2026-12-10, 11:59pm PT; in priority order)
 1. **Full Colab run on a T4:** done (2026-12-08). The executed notebook and `runs/pyg_*` are
    committed.
-   - §13 on the full data: done (2026-12-09), committed in #16 (`runs/repro`, and §13's outputs in
+   - §13 on the full data: done (2026-12-09), merged in #16 (`runs/repro`, and §13's outputs in
      the notebook).
-   - Merge #16 once Sacha approves. The Colab link opens `main`, so the saved outputs show only
-     after the merge.
 2. **Which numbers the blog reports:**
    - The headline is the repository run: 0.0979. The Colab's §13 re-run got 0.0968 with the same
      selections. Report 0.0979 and say that a re-run gives 0.0968, because the router's GPU training

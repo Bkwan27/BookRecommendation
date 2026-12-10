@@ -20,5 +20,5 @@ runs/pyg_scores/*.npy
 runs/repro/moe_scores/*.npy
 runs/repro/moe_scores/*.npz
 
-# results archive written by the notebook (section 14)
-colab_results.zip
+# results archives written by the notebook (section 14), and renamed copies of them
+colab_results*.zip
