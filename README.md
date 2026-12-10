@@ -80,13 +80,32 @@ python -m moe.reproduce      # re-runs every committed result from the released 
 - `slurm/`: batch scripts for running on a Slurm GPU cluster.
 - `data/`: the raw goodbooks-10k CSVs (CC BY-SA 4.0); `common.process` writes `data/processed/` here (not committed).
 
+## Who did what
+
+- **Sacha Gregoire:**
+  - the shared data pipeline (`common/process.py`);
+  - the PinSAGE expert;
+  - `moe/reproduce.py`, which extends the notebook's §13 to every committed result;
+  - the notebook's final fixes and its full-data runs on Colab.
+- **Bryan Kwan:**
+  - the LightGCN expert and the popularity baseline;
+  - the ranking metrics;
+  - the score-matrix router with its EASE, RP3β and popularity experts (the reported method);
+  - the notebook's §9 and its first reproduction of the headline;
+  - the score-router figures and the Slurm scripts.
+- **Derek Shi:**
+  - the graph-transformer expert;
+  - the shared loss, negative sampling and validation-reader split;
+  - the first MoE router and its one-pass evaluation;
+  - the intent modes, and EASE as a fourth expert of the first router;
+  - the PyG Colab notebook;
+  - the graph, pipeline and intent-mode figures.
+
 ---
 
 ## Developer documentation
 
 The rest of this page is the developer documentation: the data pipeline, the rules every model follows, and how to run each part.
-
-Graph ML book recommender (Sacha Gregoire, Bryan Kwan, Derek Shi). Users and books form a bipartite graph. Three graph experts (LightGCN, PinSAGE, graph transformer) each rank books for a user, and a Mixture-of-Experts (MoE) router combines them. Recommendations are judged on held-out future ratings (Recall/NDCG@K), and star predictions on RMSE/accuracy.
 
 ## Dataset: goodbooks-10k
 
@@ -110,7 +129,7 @@ Source: https://github.com/zygmuntz/goodbooks-10k (Zygmunt Zając), licensed [CC
 ```bash
 pip install -r requirements.txt
 python -m common.process            # raw CSVs -> data/processed/ (~15s, deterministic, gitignored)
-python -m pytest -q tests           # pipeline invariants + all three experts on synthetic data (~3s)
+python -m pytest -q tests           # pipeline invariants + all three experts on synthetic data (58 tests, ~20 s)
 python -m graphtransformer.train_graph_transformer --device cuda --out runs/gt_full
 ```
 
@@ -118,20 +137,27 @@ python -m graphtransformer.train_graph_transformer --device cuda --out runs/gt_f
 
 ## Repository layout
 
-| Path | Owner | What |
+Everyone uses the `common/` code; the second column says who wrote each part.
+
+| Path | Written by | What |
 |---|---|---|
-| `common/process.py` | shared (Sacha) | the **only** place the data is cleaned, split, masked and featurised |
-| `common/metrics.py` | shared (adapted from Bryan's `lightgcn/metrics.py`) | full-ranking Recall/Precision/NDCG/Hit@K, rating metrics, baselines |
-| `common/expert.py` | shared | expert interface + per-user score standardisation for the router |
-| `common/losses.py` | shared | **the shared objective** (BPR + graded + rating) over per-user candidate lists |
-| `common/negatives.py` | shared | train-only negatives: `PairSet`, co-rating neighbours, random + hard sampling |
-| `common/val_split.py`, `common/splits/` | shared | **published val-user roles**: expert selection vs. router fit / tune |
+| `common/process.py` | Sacha | the **only** place the data is cleaned, split, masked and featurised |
+| `common/metrics.py` | Bryan (from his `lightgcn/metrics.py`) | full-ranking Recall/Precision/NDCG/Hit@K, rating metrics, baselines |
+| `common/expert.py` | Derek | expert interface + per-user score standardisation for the router |
+| `common/losses.py` | Derek | **the shared objective** (BPR + graded + rating) over per-user candidate lists |
+| `common/negatives.py` | Derek | train-only negatives: `PairSet`, co-rating neighbours, random + hard sampling |
+| `common/val_split.py`, `common/splits/` | Derek | **published val-user roles**: expert selection vs. router fit / tune |
 | `lightgcn/` | Bryan | LightGCN expert (+ MostPop baseline, FarmShare `slurm/` script) |
 | `pinsage/` | Sacha | PinSAGE expert |
 | `graphtransformer/` | Derek | graph-transformer expert |
-| `tests/` | shared | pipeline invariants, graph-transformer tests, cross-expert integration tests |
-| `runs/` | shared | `results.json` per run (each records the split `fingerprint`) |
-| `moe/` | shared | expert adapters, router, router training + evaluation; score-matrix router + EASE (Bryan) |
+| `moe/` (`experts`, `candidates`, `features`, `router`, `evaluate`, `train_router`, `ease`, `intents`) | Derek | expert adapters, the first router with its training and evaluation, EASE as a fourth expert (adapted from Bryan's), intent modes |
+| `moe/` (`score_experts`, `score_ease`, `score_rp3beta`, `train_score_router`) | Bryan | score-matrix router (the reported method) with its EASE, RP3β and popularity experts |
+| `moe/reproduce.py` | Sacha | re-runs every committed result |
+| `notebooks/` | Derek, Bryan, Sacha | the PyG Colab notebook (see its section below) |
+| `figures/` | Derek, Bryan | blog figures and the scripts that draw them |
+| `slurm/` | Bryan | Slurm batch scripts |
+| `tests/` | everyone | pipeline invariants, expert, router and reproduction tests |
+| `runs/` | everyone | `results.json` per run (each records the split `fingerprint`) |
 
 ## Shared data pipeline (`common/`)
 
@@ -244,9 +270,11 @@ data["fingerprint"]   # write this into results.json
    - an oracle "best expert per user" upper bound.
 6. **Analysis:** metrics broken down by user and book rating-count buckets, and the router's weights plotted against those counts. The expected pattern is LightGCN on popular books, PinSAGE on rarely rated books and light users, and attention on heavy, varied readers.
 
-Optional: joint fine-tuning of experts + router at a low learning rate. Keep it only if it beats step 5 on the `router_tune` users.
+The runs didn't bear this pattern out: which expert wins depends on the book (whether it's by an author or series the reader already knows), not on the reader's activity (see "Intent-aware recommendations").
 
-### Running it (`moe/`)
+Optional, not tried: joint fine-tuning of experts + router at a low learning rate. Keep it only if it beats step 5 on the `router_tune` users.
+
+### Running it (`moe/`, Derek)
 
 ```bash
 python -m moe.train_router --lightgcn runs/<lightgcn run> --pinsage runs/pinsage \
@@ -264,7 +292,7 @@ python -m moe.train_router --lightgcn runs/<lightgcn run> --pinsage runs/pinsage
 
 The experts' expensive scoring runs once per user batch. On CPU the graph transformer dominates, so run this on a GPU (`--device cuda`).
 
-### Intent-aware recommendations (`moe/intents.py`)
+### Intent-aware recommendations (`moe/intents.py`, Derek)
 
 An add-on to the router, not a replacement. `moe.train_router` answers "what's the best list overall?". `moe.intents` lets the user say what they want and routes to the experts that are good at it.
 
@@ -350,10 +378,10 @@ data and scores it with `common.metrics`, so a broken import or id mismatch fail
 
 **Enforced, not just agreed:** `moe/experts.py` refuses a run whose `results.json` lacks the split `fingerprint`, has a different one, or doesn't say `select_role == "expert_select"`. That covers selection on all val users, on the router's roles, and graph-transformer `--max-users` debug runs, which record `debug_max_users`.
 
-The router already works with experts that lack a rating head: their star distributions are left out of the mixture. With the graph transformer as the only rating-head expert, its renormalised weight is 1 wherever it's available, so **the router's rating term gives it no gradient**. The MoE's star prediction is the graph transformer's until a second expert has a rating head. The **no** rows should still be resolved for the final comparison; `common.losses.shared_objective` and `common.negatives.sample_negatives` are ready to use. Plain-BPR LightGCN and max-margin PinSAGE stay as baselines.
+The router already works with experts that lack a rating head: their star distributions are left out of the mixture. With the graph transformer as the only rating-head expert, its renormalised weight is 1 wherever it's available, so **the router's rating term gives it no gradient**. The MoE's star prediction is the graph transformer's until a second expert has a rating head. The repository's LightGCN and PinSAGE keep their own losses (the **no** rows): moving them to `common.losses.shared_objective` was dropped for the deadline. The notebook's PyG versions of all three experts use the shared objective and all have rating heads.
 
 
-### Graph transformer (`graphtransformer/`)
+### Graph transformer (`graphtransformer/`, Derek)
 
 Candidate-aware attention over each user's ego-graph.
 - **Tokens:** user u is a `[USER]` token plus one token per train-rated book. Each token is `book embedding + star (edge-type) embedding + recency embedding`.
@@ -418,11 +446,11 @@ The GPU run is the default config (batch 8192, lr 1e-3, 100 epochs) on a GTX 166
 epoch, 82 minutes in total. It is selected on `expert_select` users (val R@20 0.0940) at epoch 98 of
 100, so it had not quite converged either; more epochs may gain a little.
 
-The CPU run used `--batch_size 65536 --lr 5e-3 --epochs 60`, selected on `expert_select` users (val R@20 0.0929; best epoch 60, so it was still improving slightly at the cap). Every step propagates the full graph (~3.7 s on a laptop CPU), so the large batch cuts an epoch from ~25 to ~3 minutes; torch has no sparse support on Apple MPS. **For reported numbers, re-run the default config (batch 8192, lr 1e-3) on GPU** with `sbatch slurm/train_gpu.sbatch --layers 3 --dim 64`. The checkpoint (`best.pt`, 16 MB) is gitignored; share it out of band to run the router.
+The CPU run used `--batch_size 65536 --lr 5e-3 --epochs 60`, selected on `expert_select` users (val R@20 0.0929; best epoch 60, so it was still improving slightly at the cap). Every step propagates the full graph (~3.7 s on a laptop CPU), so the large batch cuts an epoch from ~25 to ~3 minutes; torch has no sparse support on Apple MPS. The reported numbers are the GPU run's. Its checkpoint (`best.pt`, 16 MB) is gitignored and is in the [`checkpoints-v1`](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1) release.
 
 ### PinSAGE (`pinsage/`, Sacha)
 
-First draft, following PinSAGE (Ying et al., 2018):
+Following PinSAGE (Ying et al., 2018):
 1. **Neighbourhoods:** random walks (book → reader → book, with restarts) on the *train* positive
    graph. Each book's most-visited books become its neighbours, weighted by visit count.
 2. **Book input:** numeric features, author/series/language/era embeddings, a weighted tag bag and a
@@ -472,9 +500,12 @@ and selected on `expert_select` val R@20 only (about a minute each on a GTX 1660
 - **Possible temporal effect (untested):** a longer user query (`--recent 10`) is worse on val but
   best on test, consistent with test being further in time from the user's train books than val is.
 
-The checkpoint (`model.pt`, 13 MB) is gitignored; share it out of band to run the router.
+The checkpoint (`model.pt`, 13 MB) is gitignored and is in the [`checkpoints-v1`](https://github.com/Bkwan27/BookRecommendation/releases/tag/checkpoints-v1) release.
 
 ## The PyG Colab notebook (`notebooks/book_recommendation_pyg.ipynb`)
+
+Written by Derek. Bryan added the score-matrix router (§9) and the first reproduction of the headline
+(§13). Sacha extended §13 to every committed result, made the pre-run fixes and ran it on Colab.
 
 The submission notebook: the whole pipeline rebuilt on **PyTorch Geometric**, with a comment on every step. Open it in Colab with a GPU runtime and run all cells: [open in Colab](https://colab.research.google.com/github/Bkwan27/BookRecommendation/blob/main/notebooks/book_recommendation_pyg.ipynb). It clones `main`, installs `torch_geometric==2.8.1` (the tested version) and uses the shared `common/` and `moe/` code.
 
@@ -515,7 +546,7 @@ python -m graphtransformer.train_graph_transformer --device cuda --out runs/gt_f
 ```
 `--device auto` picks CUDA, then MPS, then CPU. The co-rating neighbour cache is written to `data/processed/cache/`.
 
-## Reproducing every reported result (`moe/reproduce.py`)
+## Reproducing every reported result (`moe/reproduce.py`, Sacha)
 
 Every committed run can be re-run with the arguments it recorded. Each step writes to `runs/repro/<run>/`
 (the committed runs are never overwritten) and prints its key numbers next to the committed ones; the
