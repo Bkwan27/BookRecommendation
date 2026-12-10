@@ -17,10 +17,12 @@ Steps, in order (``DEFAULT_STEPS``):
     score_matrices       runs/moe_scores                score matrices of the three experts + EASE
     score_<config>       runs/moe_score_<config>        moe.train_score_router, one per config (#8)
 
-Run from the repository root. From the released checkpoints all steps take about 3–4 hours on a T4
-(mostly the graph transformer's scoring; the EASE steps run on the CPU, which is slow on Colab's two
-cores); retraining the experts adds a few hours. ``comparison.json`` is rewritten after every step. Only GPU
-nondeterminism should move the last digit, and retrained experts differ a little more. ``moe_router``
+Run from the repository root. From the released checkpoints all steps took 1 h 56 min on a Colab T4
+(``moe_router`` 57 min; EASE 16 min, since it runs on the CPU, which is slow on Colab's two cores);
+retraining the experts adds a few hours. ``comparison.json`` is rewritten after every step. On Colab
+(2026-12-09) every deterministic step matched its committed run to within 1e-5. The learned routers'
+GPU training isn't deterministic: the headline MoE got test Recall@20 0.0968 against 0.0979, with the
+same selections. Retrained experts would differ more. ``moe_router``
 and ``intents`` were run with the experts on CUDA and on CPU respectively; the device is not part of the
 reproduced arguments.
 """

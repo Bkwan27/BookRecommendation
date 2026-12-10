@@ -1,0 +1,72 @@
+{
+  "model": "popularity",
+  "fingerprint": "54afd23cf75a",
+  "args": {
+    "data_dir": "data/processed",
+    "dim": 64,
+    "layers": 3,
+    "lr": 0.001,
+    "reg": 0.0001,
+    "batch_size": 8192,
+    "epochs": 100,
+    "eval_every": 2,
+    "patience": 5,
+    "ks": [
+      10,
+      20,
+      50
+    ],
+    "threads": 0,
+    "seed": 0,
+    "device": "cuda",
+    "select_role": "expert_select",
+    "popularity": true,
+    "name": null,
+    "out": "runs/repro/popularity"
+  },
+  "data_config": {
+    "raw_dir": "data",
+    "out_dir": "data/processed",
+    "download": false,
+    "positive_threshold": 4,
+    "min_user_pos": 10,
+    "min_item_pos": 10,
+    "split": "user_temporal",
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "seed": 42,
+    "min_books_per_tag": 50,
+    "min_books_per_author": 2,
+    "min_books_per_series": 2,
+    "min_books_per_language": 10,
+    "use_popularity_features": false
+  },
+  "val": {
+    "recall@10": 0.029566329148090154,
+    "precision@10": 0.02283667744514105,
+    "ndcg@10": 0.03009418023327982,
+    "hit@10": 0.12748739718758292,
+    "recall@20": 0.04827917180185868,
+    "precision@20": 0.018365991633832037,
+    "ndcg@20": 0.03827377004677373,
+    "hit@20": 0.21057120115225714,
+    "recall@50": 0.0886123218253705,
+    "precision@50": 0.013449190257827603,
+    "ndcg@50": 0.05368598611056643,
+    "hit@50": 0.3549444718189743
+  },
+  "test": {
+    "recall@10": 0.024073543418577592,
+    "precision@10": 0.018811246508470537,
+    "ndcg@10": 0.024361046974364444,
+    "hit@10": 0.11124747465211562,
+    "recall@20": 0.039894112214836304,
+    "precision@20": 0.015386214630009984,
+    "ndcg@20": 0.03133278803814001,
+    "hit@20": 0.18701735173611767,
+    "recall@50": 0.07302805566356466,
+    "precision@50": 0.011260690734643171,
+    "ndcg@50": 0.04408769528460357,
+    "hit@50": 0.3183165606177898
+  }
+}
