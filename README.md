@@ -210,7 +210,7 @@ data["fingerprint"]   # write this into results.json
 **Objective**
 
 6. **Positive = ≥4★** (the processed `positive_threshold`).
-7. **Same loss for every expert:** `L = L_BPR + 0.5·L_graded + 0.5·L_rating`.
+7. **Same loss for every expert:** `L = L_BPR + 0.5·L_graded + 0.5·L_rating`. The graph transformer and the notebook's PyG experts follow it; the repository's LightGCN and PinSAGE kept their own losses (see "Experts").
    - BPR: per-user mean. Negatives are random unrated books, PinSAGE-style hard negatives (co-rated neighbours ranked 10–100, one more per epoch up to 8), and the user's own 1–2★ books.
    - Graded: within-user pairs with a rating gap ≥ 2.
    - Rating: 5-class cross-entropy.
@@ -232,6 +232,8 @@ data["fingerprint"]   # write this into results.json
     Nobody tunes on another role's users. Test (all users) is untouched.
 
 ## MoE pipeline
+
+This section describes the first router, `moe.train_router`. The reported method is the score-matrix router further down: it adds EASE and popularity as experts and starts from tuned global weights.
 
 ```
                common.process (one split, masks, features, fingerprint)
@@ -269,15 +271,15 @@ data["fingerprint"]   # write this into results.json
    - an oracle "best expert per user" upper bound.
 6. **Analysis:** metrics broken down by user and book rating-count buckets, and the router's weights plotted against those counts. The expected pattern is LightGCN on popular books, PinSAGE on rarely rated books and light users, and attention on heavy, varied readers.
 
-The runs didn't bear this pattern out: which expert wins depends on the book (whether it's by an author or series the reader already knows), not on the reader's activity (see "Intent-aware recommendations").
+The runs bore this out only partly. In the reported router's weights (`figures/router_weights_ease.png`), LightGCN's share does rise with book popularity (6% to 26%). But the graph transformer, not PinSAGE, takes most of the weight on rarely rated books (60%), and the lightest readers lean more on LightGCN (31%, against 17% for the heaviest). Which expert actually wins depends more on the book than on the reader (see "Intent-aware recommendations").
 
 Optional, not tried: joint fine-tuning of experts + router at a low learning rate. Keep it only if it beats step 5 on the `router_tune` users.
 
 ### Running it (`moe/`, Derek)
 
 ```bash
-python -m moe.train_router --lightgcn runs/<lightgcn run> --pinsage runs/pinsage \
-    --graph-transformer runs/<gt run> --out runs/moe      # any subset of experts works
+python -m moe.train_router --lightgcn runs/lgcn_L3_d64 --pinsage runs/pinsage_sweep/lr3e-4 \
+    --graph-transformer runs/gt_d64_L2 --device cuda --out runs/moe      # any subset of experts works
 ```
 
 | Module | What |
