@@ -1,6 +1,6 @@
 # Project status: graph-ML book recommender (CS224W)
 
-**Last updated: 2026-12-09.** Status report for the team and for Claude Code sessions in this repo.
+**Last updated: 2026-12-10.** Status report for the team and for Claude Code sessions in this repo.
 `README.md` is the source of truth for the design, the invariants and how to run things; this file
 tracks where the work stands. Update the date and the sections below whenever the state changes.
 
@@ -90,7 +90,7 @@ against it.
 
 ## Branches and PRs
 
-| PR | Branch → base | Author | What | State (2026-12-09) |
+| PR | Branch → base | Author | What | State (2026-12-10) |
 |---|---|---|---|---|
 | #4 | `derek/moe-shared` → `main` | Derek | Shared MoE code (val roles, shared loss and negatives, router, one-pass evaluation) and all the expert work (#5–#7) | Merged 2026-12-08 (`d1c973d`) |
 | #8 | `bkwan/moe-score-router` → `main` | Bryan | Score-matrix router, EASE, rescore on the final checkpoints; contains #4 | Merged 2026-12-08. Its description still shows the old numbers |
@@ -101,6 +101,8 @@ against it.
 | #5–#7 | into `derek/moe-shared` | Derek, Sacha | LightGCN and PinSAGE selection, final expert runs | Merged 2026-12-03 |
 | #14, #15 | `sacha/final-checks`, `sacha/final-settings` → `main` | Sacha | Final pre-run review fixes; per-expert lr and epochs | Merged 2026-12-08 |
 | #16 | `sacha/colab-full-run` → `main` | Sacha | The executed notebook (full run + §13), `runs/pyg_*`, `runs/repro` | Merged 2026-12-09 (`4eda948`) |
+| #17 | `sacha/status-after-16` → `main` | Sacha | CLAUDE.md status; ignore renamed results archives | Merged 2026-12-09 |
+| #18, #19 | `sacha/readme-final`, `sacha/readme-no-blog-line` → `main` | Sacha | README: credit every author the same way, stale passages, no blog placeholder | Merged 2026-12-10 |
 
 **How it was merged:** merging #9 on its own would have conflicted with #8 in the README. #12
 (`bkwan/colab-pyg`) contains #9 and #10 with Bryan's resolution, so it was merged instead, and #9,
@@ -481,10 +483,14 @@ Built from committed runs by `figures/make_*.py`:
 - `pipeline` (`make_pipeline_diagram.py`);
 - `router_comparison`, `intent_modes` and `router_weights` (`make_results_charts.py`);
 - `headline_results`, `score_router_configs`, `router_training`, `router_weights_ease`,
-  `oracle_share` and `recall_by_activity` (`make_score_router_charts.py`, Bryan).
+  `oracle_share` and `recall_by_activity` (`make_score_router_charts.py`, Bryan);
+- `message_passing` (`make_message_passing.py`): the blog post's message-passing equation.
 
 They show the repository-expert results. If the blog reports the notebook's PyG numbers instead,
 they need regenerating from the notebook's outputs.
+
+**Not in the repository:** the blog post's "Who wins for which reader" figure (recall by share of
+continuation books) has no script here, so it can't be regenerated. Its author should add one.
 
 ## Other small open items
 - **PinSAGE `--epochs 0` crashes:** `fit()` calls `model.load_state_dict(None)` when no epoch ran
